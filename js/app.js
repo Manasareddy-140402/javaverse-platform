@@ -4,19 +4,36 @@ import { DEVOPS_TRACKS } from './data/tracks-devops.js';
 import { PHASE1_EXTRA_TOPICS } from './data/tracks-phase1-extra.js';
 import { PHASE2_EXTRA_TOPICS } from './data/tracks-phase2-extra.js';
 import { PHASE34_EXTRA_TOPICS } from './data/tracks-phase34-extra.js';
+import { GAP1_TOPICS } from './data/tracks-tiers-gap1.js';
+import { GAP2_TOPICS } from './data/tracks-tiers-gap2.js';
 import { PROJECT_STAGES } from './data/projects.js';
 import { renderAnimationFrame } from './animations.js';
 import { icon, TRACK_ICON_MAP } from './icons.js';
 
-const EXTRA_BY_TRACK = {
-  ...PHASE1_EXTRA_TOPICS,
-  ...PHASE2_EXTRA_TOPICS,
-  ...PHASE34_EXTRA_TOPICS
-};
+const TIER_ORDER = { Beginner: 0, Intermediate: 1, Advanced: 2 };
+const TIER_META = [
+  { key: 'Beginner', label: 'Basic', desc: 'Fundamentals from scratch' },
+  { key: 'Intermediate', label: 'Intermediate', desc: 'Real-world production patterns' },
+  { key: 'Advanced', label: 'Advanced', desc: 'Internals, reliability, and scale' }
+];
+const displayTier = (lvl) => (lvl === 'Beginner' ? 'Basic' : lvl);
+
+function mergeTopics(base, ...sources) {
+  const combined = [...base];
+  sources.forEach(list => { if (list) combined.push(...list); });
+  return combined.sort((a, b) => (TIER_ORDER[a.level] ?? 9) - (TIER_ORDER[b.level] ?? 9));
+}
 
 const ALL_TRACKS = [...CORE_TRACKS, ...BACKEND_TRACKS, ...DEVOPS_TRACKS].map(track => ({
   ...track,
-  topics: [...track.topics, ...(EXTRA_BY_TRACK[track.id] || [])]
+  topics: mergeTopics(
+    track.topics,
+    PHASE1_EXTRA_TOPICS[track.id],
+    PHASE2_EXTRA_TOPICS[track.id],
+    PHASE34_EXTRA_TOPICS[track.id],
+    GAP1_TOPICS[track.id],
+    GAP2_TOPICS[track.id]
+  )
 }));
 
 const ALL_TOPICS = ALL_TRACKS.flatMap(t =>
@@ -96,6 +113,7 @@ const ui = {
   topicId: null,
   pillarTab: 'importance',
   phaseFilter: 'all',
+  levelFilter: 'all',
   projectStage: 1,
   animStep: 0,
   animPlaying: true,
@@ -198,6 +216,9 @@ function navigate(next) {
     ui.animPlaying = true;
     ui.showPracticeSol = false;
   }
+  if (next.view === 'track' && next.trackId !== ui.trackId) {
+    ui.levelFilter = 'all';
+  }
   if (next.trackId) ui.expandedTrack = next.trackId;
   sidebarEl.classList.remove('open');
   backdropEl.classList.remove('open');
@@ -241,7 +262,12 @@ function renderSidebar() {
         </button>`;
       if (isExpanded) {
         html += `<div class="nav-topic-list">`;
+        let prevTier = null;
         track.topics.forEach(tp => {
+          if (tp.level !== prevTier) {
+            html += `<div class="nav-tier-label">${displayTier(tp.level)}</div>`;
+            prevTier = tp.level;
+          }
           const isDone = appState.completedTopics.includes(tp.id);
           const isCur = ui.view === 'topic' && ui.topicId === tp.id;
           html += `
@@ -335,6 +361,9 @@ function renderHome() {
   const cardsHtml = filteredTracks.map(t => {
     const done = countTrackDone(t);
     const pct = Math.round((done / t.topics.length) * 100);
+    const bCnt = t.topics.filter(tp => tp.level === 'Beginner').length;
+    const iCnt = t.topics.filter(tp => tp.level === 'Intermediate').length;
+    const aCnt = t.topics.filter(tp => tp.level === 'Advanced').length;
     return `
       <article class="track-card" data-track="${t.id}">
         <div class="track-card-top">
@@ -347,7 +376,7 @@ function renderHome() {
           <div class="progress-bar-fill" style="width:${pct}%"></div>
         </div>
         <div class="track-card-meta">
-          <span>${t.topics.length} lessons</span>
+          <span class="tier-summary-mono">B ${bCnt} · I ${iCnt} · A ${aCnt}</span>
           <strong>${done}/${t.topics.length}</strong>
         </div>
       </article>`;
@@ -437,20 +466,46 @@ function renderTrackView() {
   const done = countTrackDone(track);
   const pct = Math.round((done / track.topics.length) * 100);
 
-  const rowsHtml = track.topics.map((tp, idx) => {
-    const isDone = appState.completedTopics.includes(tp.id);
+  const filterHtml = [
+    { key: 'all', label: `All (${track.topics.length})` },
+    ...TIER_META.map(m => {
+      const items = track.topics.filter(tp => tp.level === m.key);
+      const d = items.filter(tp => appState.completedTopics.includes(tp.id)).length;
+      return { key: m.key, label: `${m.label} (${d}/${items.length})` };
+    })
+  ].map(f => `<button class="pill-btn ${ui.levelFilter === f.key ? 'active' : ''}" data-level="${f.key}">${f.label}</button>`).join('');
+
+  const groupsToShow = ui.levelFilter === 'all'
+    ? TIER_META
+    : TIER_META.filter(m => m.key === ui.levelFilter);
+
+  const groupedHtml = groupsToShow.map(meta => {
+    const items = track.topics.filter(tp => tp.level === meta.key);
+    if (!items.length) return '';
+    const gDone = items.filter(tp => appState.completedTopics.includes(tp.id)).length;
+    const rows = items.map((tp, idx) => {
+      const isDone = appState.completedTopics.includes(tp.id);
+      return `
+        <div class="topic-row ${isDone ? 'done' : ''}" data-open-topic="${track.id}:${tp.id}">
+          <div class="topic-num">${isDone ? icon('check', 13) : String(idx + 1).padStart(2, '0')}</div>
+          <div class="topic-row-body">
+            <h3>${esc(tp.title)}</h3>
+            <p>${esc(tp.summary)}</p>
+          </div>
+          <div class="topic-row-meta">
+            <span class="quiet-tag ${isDone ? 'pos' : ''}">${displayTier(tp.level)}</span>
+            <span>${esc(tp.duration)}</span>
+          </div>
+        </div>`;
+    }).join('');
     return `
-      <div class="topic-row ${isDone ? 'done' : ''}" data-open-topic="${track.id}:${tp.id}">
-        <div class="topic-num">${isDone ? icon('check', 13) : String(idx + 1).padStart(2, '0')}</div>
-        <div class="topic-row-body">
-          <h3>${esc(tp.title)}</h3>
-          <p>${esc(tp.summary)}</p>
+      <section class="tier-group">
+        <div class="tier-group-head">
+          <h3>${meta.label} <span class="mono" style="font-size:11.5px">${gDone}/${items.length}</span></h3>
+          <span>${meta.desc}</span>
         </div>
-        <div class="topic-row-meta">
-          <span class="quiet-tag ${isDone ? 'pos' : ''}">${esc(tp.level)}</span>
-          <span>${esc(tp.duration)}</span>
-        </div>
-      </div>`;
+        <div class="topic-table">${rows}</div>
+      </section>`;
   }).join('');
 
   return `
@@ -461,7 +516,7 @@ function renderTrackView() {
           <h1>${trackIcon(track.id, 24)} ${esc(track.title)}</h1>
           <p>${esc(track.description)}</p>
         </div>
-        <button class="btn btn-primary" data-open-topic="${track.id}:${track.topics[0].id}">Start first lesson</button>
+        <button class="btn btn-primary" data-open-topic="${track.id}:${track.topics[0].id}">Start from Basic</button>
       </div>
       <div style="margin-top:20px;max-width:420px">
         <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted);margin-bottom:8px" class="num">
@@ -473,12 +528,13 @@ function renderTrackView() {
 
     <div class="section-head" style="margin-top:24px">
       <div>
-        <h2>Lessons</h2>
-        <p>Ordered from fundamentals to production operations.</p>
+        <h2>Lessons by level</h2>
+        <p>Progress separately through Basic, Intermediate, and Advanced topics.</p>
       </div>
     </div>
 
-    <div class="topic-table">${rowsHtml}</div>
+    <div class="filter-row">${filterHtml}</div>
+    ${groupedHtml}
   `;
 }
 
@@ -551,7 +607,7 @@ function renderTopicView() {
       <div>
         <div class="lesson-meta-row">
           <span class="quiet-tag accent">${esc(track.shortTitle)}</span>
-          <span class="quiet-tag">${esc(topic.level)}</span>
+          <span class="quiet-tag">${displayTier(topic.level)}</span>
           <span class="quiet-tag">${esc(topic.duration)}</span>
         </div>
         <h1>${esc(topic.title)}</h1>
@@ -834,6 +890,8 @@ document.addEventListener('click', (e) => {
   if (stageBtn) { navigate({ view: 'projects', projectStage: Number(stageBtn.dataset.openStage) }); return; }
   const phaseBtn = e.target.closest('[data-phase]');
   if (phaseBtn) { ui.phaseFilter = phaseBtn.dataset.phase; render(); return; }
+  const levelBtn = e.target.closest('[data-level]');
+  if (levelBtn) { ui.levelFilter = levelBtn.dataset.level; render(); return; }
   const pillarBtn = e.target.closest('[data-pillar]');
   if (pillarBtn) { ui.pillarTab = pillarBtn.dataset.pillar; render(); return; }
   const dotBtn = e.target.closest('[data-anim-dot]');
@@ -907,7 +965,7 @@ function runSearch(query) {
     ? hits.map(h => `
         <button class="search-hit" data-open-topic="${h.trackId}:${h.id}">
           <strong>${esc(h.title)}</strong>
-          <small>${esc(h.trackTitle)} · ${esc(h.level)}</small>
+          <small>${esc(h.trackTitle)} · ${displayTier(h.level)}</small>
         </button>`).join('')
     : `<div style="padding:20px;color:var(--text-muted);text-align:center;font-size:13px">No matching topics for "${esc(query)}"</div>`;
   searchModalEl.hidden = false;
