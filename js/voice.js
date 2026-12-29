@@ -91,7 +91,7 @@ export function cleanForSpeech(text) {
     .replace(/\s*<=\s*/g, ' less than or equal to ')
     .replace(/\s*>=\s*/g, ' greater than or equal to ')
     .replace(/::/g, ' double colon ')
-    .replace(/[✓✕⭐•·—]/g, ', ')
+    .replace(/[✓✕⭐•·—…]/g, ', ')
     .replace(/\|/g, ', ')
     .replace(/\s+/g, ' ')
     .trim();

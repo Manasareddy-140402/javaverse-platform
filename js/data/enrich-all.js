@@ -505,49 +505,86 @@ function analyzeCode(topic, track) {
   return { file, lang, display, hi: [...hi], roles, pairs };
 }
 
+const TRACK_GLYPHS = {
+  java: { left: 'blueprint', right: 'object', obj: 'object', src: 'code', res: 'object' },
+  dsa: { left: 'blueprint', right: 'object', obj: 'object', src: 'code', res: 'object' },
+  database: { left: 'blueprint', right: 'database', obj: 'database', src: 'code', res: 'database' },
+  plsql: { left: 'blueprint', right: 'database', obj: 'database', src: 'code', res: 'database' },
+  mongodb: { left: 'blueprint', right: 'database', obj: 'database', src: 'code', res: 'database' },
+  'nosql-dynamodb': { left: 'blueprint', right: 'database', obj: 'database', src: 'code', res: 'database' },
+  'spring-boot': { left: 'gear', right: 'object', obj: 'object', src: 'code', res: 'gear' },
+  'rest-api': { left: 'code', right: 'shield', obj: 'shield', src: 'code', res: 'object' },
+  microservices: { left: 'shield', right: 'cluster', obj: 'cluster', src: 'code', res: 'cluster' },
+  kafka: { left: 'blueprint', right: 'stream', obj: 'stream', src: 'code', res: 'stream' },
+  docker: { left: 'blueprint', right: 'container', obj: 'container', src: 'blueprint', res: 'container' },
+  kubernetes: { left: 'gear', right: 'cluster', obj: 'cluster', src: 'blueprint', res: 'cluster' },
+  'cicd-jenkins': { left: 'shield', right: 'container', obj: 'gear', src: 'code', res: 'container' },
+  aws: { left: 'shield', right: 'cloud', obj: 'cloud', src: 'blueprint', res: 'cloud' }
+};
+
+function shortMetaphorLabel(analogy, fallback = 'Real-world model') {
+  const m = String(analogy || '').match(/like\s+(?:a|an|the)?\s*([^.,:;—(]+)/i);
+  if (!m) return fallback;
+  let words = m[1].trim().split(/\s+/).slice(0, 3);
+  while (words.length > 1 && /^(at|the|a|an|of|in|on|to|for|with|from|that|who|where|when|and|or)$/i.test(words[words.length - 1])) {
+    words.pop();
+  }
+  const cleaned = words.join(' ').replace(/^(shared|single|giant|clean|smart|dedicated|temporary)\s+/i, '').trim();
+  const label = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+  return label.length >= 3 ? label : fallback;
+}
+
 function buildAnalogyMapStep(topic, track, analogy, analysis) {
-  const pairTalk = analysis.pairs
-    .slice(0, 3)
-    .map(p => `${p.life} maps to ${p.tech}`)
-    .join('. ');
+  const glyphs = TRACK_GLYPHS[track.id] || TRACK_GLYPHS.java;
+  const leftLabel = shortMetaphorLabel(analogy, 'Real-world model');
+  const rightLabel = analysis.roles[1]?.value || analysis.file;
+  const p0 = analysis.pairs[0];
+  const p1 = analysis.pairs[1];
+  const p2 = analysis.pairs[2];
   return {
     mode: 'analogy-map',
-    scene: 'Analogy',
-    analogy,
-    techHeading: `In ${track.shortTitle} · ${analysis.file}`,
-    techSummary: `See which part is the blueprint, object, action, and result in this scenario.`,
-    pairs: analysis.pairs,
-    caption: `Analogy mapped to real code: see how each real-world part corresponds to ${analysis.file} at runtime.`,
-    audio: `${topic.definition} Here is the real life analogy: ${analogy} Now map each piece straight to code: ${pairTalk}.`
+    scene: 'Metaphor',
+    leftGlyph: glyphs.left,
+    rightGlyph: glyphs.right,
+    leftTitle: leftLabel,
+    rightTitle: shortIdent(rightLabel, 22),
+    bridgeLabel: 'becomes',
+    pairs: analysis.pairs.slice(0, 3),
+    caption: `Visual metaphor: ${leftLabel} on the left maps directly to ${rightLabel} on the right.`,
+    audio: `Picture this visually. On the left, imagine ${leftLabel.toLowerCase()}. Follow the glowing dots across to the right: that becomes ${rightLabel}. ${p0 ? `${p0.life} becomes ${p0.tech}. ` : ''}${p1 ? `${p1.life} becomes ${p1.tech}. ` : ''}${p2 ? `And ${p2.life} maps to ${p2.tech}.` : ''}`
   };
 }
 
 function buildCodeAnatomyStep(topic, track, analysis) {
+  const glyphs = TRACK_GLYPHS[track.id] || TRACK_GLYPHS.java;
   const firstRole = analysis.roles[0];
   const secondRole = analysis.roles[1];
   const thirdRole = analysis.roles[2];
   return {
     mode: 'code-anatomy',
-    scene: 'Code',
+    scene: 'Code→Obj',
+    objectGlyph: glyphs.obj,
     file: analysis.file,
     lang: analysis.lang,
     lines: analysis.display,
     highlightLines: analysis.hi,
     roles: analysis.roles,
-    caption: `Code anatomy (${analysis.file}): highlighted lines show the blueprint (${firstRole.value}) and runtime part (${secondRole.value}).`,
-    audio: `Now look at the actual code in ${analysis.file}. ${firstRole.label} is ${firstRole.value}. ${secondRole.label} is ${secondRole.value}. And ${thirdRole.label} is ${thirdRole.value}. Notice how each highlighted line plays one clear role instead of mixing everything together.`
+    caption: `Watch the scanner highlight ${analysis.file} on the left and light up ${secondRole.value} live in memory on the right.`,
+    audio: `Watch the amber scanner sweep down ${analysis.file}. That highlighted line defines ${firstRole.value}. Follow the glowing orb shooting across to the right — it builds ${secondRole.value} live in memory to run ${thirdRole.value}.`
   };
 }
 
 function buildConversionStep(topic, track, analysis) {
+  const glyphs = TRACK_GLYPHS[track.id] || TRACK_GLYPHS.java;
   const meta = ENGINE_META[track.id] || ENGINE_META.java;
   const outLines = topic.pillars?.how?.output
     ? topic.pillars.how.output.split('\n').filter(Boolean).slice(0, 3)
     : analysis.roles.slice(1, 4).map(r => `${r.value}`);
-  const whyNote = (topic.pillars?.why || topic.summary || '').replace(/\s+/g, ' ').trim();
   return {
     mode: 'conversion',
-    scene: 'Converts',
+    scene: 'Engine',
+    srcGlyph: glyphs.src,
+    resGlyph: glyphs.res,
     arrow1: meta.arrow1,
     arrow2: meta.arrow2,
     source: {
@@ -569,9 +606,8 @@ function buildConversionStep(topic, track, analysis) {
       sub: meta.resultSub,
       items: outLines
     },
-    whyNote,
-    caption: `How it converts: ${analysis.file} passes through ${meta.engine} and becomes ${meta.resultTitle.toLowerCase()} at runtime.`,
-    audio: `Here is how this code actually converts and runs behind the scenes. Step 1: ${analysis.file} holds your written ${analysis.lang} blueprint. Step 2: ${meta.engine} ${meta.arrow1} it and applies ${track.shortTitle} rules. Step 3: it ${meta.arrow2} into ${meta.resultTitle}, producing ${outLines[0] || 'the expected output'}. Why does this matter? ${whyNote}`
+    caption: `Conveyor run: ${analysis.file} enters ${meta.engine}, gets processed, and outputs ${outLines[0] || meta.resultTitle}.`,
+    audio: `Now follow the moving packet on the conveyor belt. It leaves ${analysis.file} on the left, spins through the ${meta.engine} gears in the middle, and pops out on the right as ${meta.resultTitle} — showing ${outLines[0] || 'live runtime output'}.`
   };
 }
 
@@ -580,17 +616,17 @@ function buildTakeawayStep(topic, track) {
   const useWhen = topic.pillars?.conditions?.useWhen?.[0] || 'Your system needs this capability cleanly.';
   return {
     mode: 'pipeline',
-    scene: 'Takeaway',
+    scene: 'Trace',
     nodes: [
-      { id: 'def', label: 'Definition', sub: track.shortTitle },
-      { id: 'ana', label: 'Analogy', sub: 'Mental model' },
-      { id: 'cod', label: 'Code & Runtime', sub: topic.pillars?.how?.file || 'Example' },
-      { id: 'prj', label: `ShopStream S${stage}`, sub: 'Real project' }
+      { id: 'def', label: 'Visual Flow', sub: track.shortTitle },
+      { id: 'cod', label: topic.pillars?.how?.file || 'Code', sub: 'Blueprint' },
+      { id: 'run', label: 'Live Runtime', sub: 'Verified output' },
+      { id: 'prj', label: `ShopStream S${stage}`, sub: 'Real app' }
     ],
     activeIndex: 3,
-    packet: { from: 0, to: 3, label: 'Apply in prod' },
-    caption: `When to use: ${useWhen} Practiced inside ShopStream Stage ${stage}.`,
-    audio: `Final takeaway for ${topic.title}. ${buildTakeaway(topic).trim()} You apply this directly inside ShopStream Stage ${stage}: ${topic.projectLink?.text || ''}`
+    packet: { from: 0, to: 3, label: 'Ship it' },
+    caption: `In action: ${useWhen} Used directly inside ShopStream Stage ${stage}.`,
+    audio: `Zoom out and watch the whole flow light up into ShopStream Stage ${stage}. ${buildTakeaway(topic).trim()}`
   };
 }
 
@@ -605,33 +641,34 @@ function buildEnrichedAnimation(topic, track, analogy) {
       ...anim,
       steps: anim.steps.map((s, i) => ({
         ...s,
-        scene: s.scene || (i === 0 ? 'Concept' : i === anim.steps.length - 1 ? 'Takeaway' : `Step ${i + 1}`)
+        scene: s.scene || (i === 0 ? 'Visual' : i === anim.steps.length - 1 ? 'Trace' : `Step ${i + 1}`)
       }))
     };
   }
 
   const analysis = analyzeCode(topic, track);
-  const origSteps = anim.steps.map((st, idx) => ({
-    ...st,
-    // Keep original animation mode explicit when mixed with new step modes
-    mode: st.mode || anim.mode,
-    // Inherit base nodes/center/left/right from orig step 0 so step order shifts never drop base fields!
-    ...(anim.steps[0]?.nodes && !st.nodes ? { nodes: anim.steps[0].nodes } : {}),
-    ...(anim.steps[0]?.center && !st.center ? { center: anim.steps[0].center } : {}),
-    ...(anim.steps[0]?.satellites && !st.satellites ? { satellites: anim.steps[0].satellites } : {}),
-    ...(anim.steps[0]?.leftTitle && !st.leftTitle ? { leftTitle: anim.steps[0].leftTitle, rightTitle: anim.steps[0].rightTitle, leftItems: anim.steps[0].leftItems, rightItems: anim.steps[0].rightItems } : {}),
-    scene: idx === 0 ? 'Diagram' : `Flow ${idx + 1}`,
-    audio: st.audio || `Visual flow: ${(st.caption || '').replace(/^Step\s+\d+\s*[—–-]\s*/i, '').trim()}`
-  }));
+  const origSteps = anim.steps.map((st, idx) => {
+    const cleanCap = (st.caption || '').replace(/^Step\s+\d+\s*[—–-]\s*/i, '').trim();
+    return {
+      ...st,
+      mode: st.mode || anim.mode,
+      ...(anim.steps[0]?.nodes && !st.nodes ? { nodes: anim.steps[0].nodes } : {}),
+      ...(anim.steps[0]?.center && !st.center ? { center: anim.steps[0].center } : {}),
+      ...(anim.steps[0]?.satellites && !st.satellites ? { satellites: anim.steps[0].satellites } : {}),
+      ...(anim.steps[0]?.leftTitle && !st.leftTitle ? { leftTitle: anim.steps[0].leftTitle, rightTitle: anim.steps[0].rightTitle, leftItems: anim.steps[0].leftItems, rightItems: anim.steps[0].rightItems } : {}),
+      scene: idx === 0 ? 'Visual' : 'Trace',
+      audio: st.audio || `Watch what happens on screen. ${cleanCap}`
+    };
+  });
 
+  // Lead with the visual diagram first — NEVER read the textbook definition inside the video player!
   const steps = [
-    buildAnalogyMapStep(topic, track, analogy, analysis),
     origSteps[0],
+    buildAnalogyMapStep(topic, track, analogy, analysis),
     buildCodeAnatomyStep(topic, track, analysis),
     buildConversionStep(topic, track, analysis)
   ];
 
-  // Include 1 extra original diagram step when present so multi-frame diagrams shine too
   if (origSteps.length > 1) {
     const extra = origSteps[1];
     steps.push({
