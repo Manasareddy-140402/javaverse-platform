@@ -3,92 +3,82 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>JavaVerse — Animated Java to Cloud Learning Platform</title>
-  <meta name="description" content="Learn Java, DSA, Databases, Spring Boot, REST APIs, Microservices, Kafka, Docker, Kubernetes, CI/CD, Jenkins, and AWS from scratch with interactive animations and a progressive capstone project." />
+  <title>JavaVerse — Java Systems Workbench</title>
+  <meta name="description" content="Structured curriculum covering Java, DSA, databases, Spring Boot, REST APIs, microservices, Kafka, Docker, Kubernetes, CI/CD, and AWS with step-by-step interactive diagrams and the ShopStream project." />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="app-shell">
-    <!-- Sidebar -->
     <aside class="sidebar" id="sidebar">
-      <div class="brand" data-nav="home">
-        <div class="brand-logo" aria-hidden="true">
-          <svg viewBox="0 0 36 36" width="28" height="28">
-            <rect width="36" height="36" rx="10" fill="url(#brandGrad)" />
-            <path d="M12 22c0 3 2.5 5 6 5s6-2 6-5v-5H12v5z" fill="#fff" fill-opacity="0.92"/>
-            <path d="M24 18h2a2 2 0 0 1 0 4h-2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
-            <path d="M15 13c0-2 1.5-2.5 1.5-4M19.5 13c0-2 1.5-2.5 1.5-4" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
-            <defs>
-              <linearGradient id="brandGrad" x1="0" y1="0" x2="36" y2="36">
-                <stop offset="0%" stop-color="#6366f1" />
-                <stop offset="100%" stop-color="#06b6d4" />
-              </linearGradient>
-            </defs>
+      <div class="brand" data-nav="home" role="button" tabindex="0">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 7h10v7a5 5 0 0 1-10 0V7Z"/>
+            <path d="M15 8h2a2 2 0 0 1 0 4h-2"/>
+            <path d="M4 19h13"/>
           </svg>
         </div>
         <div class="brand-text">
           <span class="brand-name">JavaVerse</span>
-          <span class="brand-sub">Animated Full-Stack Lab</span>
+          <span class="brand-sub">Systems workbench</span>
         </div>
       </div>
 
       <div class="sidebar-search">
-        <svg class="search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-        <input type="text" id="globalSearch" placeholder="Search topics, Kafka, K8s..." autocomplete="off" />
+        <svg class="search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="text" id="globalSearch" placeholder="Search" autocomplete="off" aria-label="Search topics" />
+        <kbd class="kbd-hint">⌘K</kbd>
       </div>
 
-      <nav class="sidebar-nav" id="sidebarNav" aria-label="Primary navigation">
-        <!-- Populated by app.js -->
-      </nav>
+      <nav class="sidebar-nav" id="sidebarNav" aria-label="Curriculum navigation"></nav>
 
       <div class="sidebar-footer">
         <div class="progress-mini">
           <div class="progress-mini-header">
-            <span>Mastery Progress</span>
-            <strong id="sidebarProgressPct">0%</strong>
+            <span>Progress</span>
+            <strong class="num" id="sidebarProgressPct">0%</strong>
           </div>
           <div class="progress-bar-track">
             <div class="progress-bar-fill" id="sidebarProgressFill" style="width: 0%"></div>
           </div>
-          <div class="progress-mini-sub" id="sidebarProgressText">0 / 0 topics completed</div>
+          <div class="progress-mini-sub num" id="sidebarProgressText">0 of 0 topics completed</div>
+        </div>
+        <div class="sidebar-credit">
+          UI refined with <a href="https://github.com/heydamir/unslop" target="_blank" rel="noopener">unslop</a> by @heydamir
         </div>
       </div>
     </aside>
 
-    <!-- Mobile overlay -->
     <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
-    <!-- Main Workspace -->
     <div class="main-area">
       <header class="topbar">
         <button class="icon-btn mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle menu">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
         <div class="breadcrumbs" id="breadcrumbs"></div>
         <div class="topbar-actions">
           <button class="btn btn-ghost btn-sm" id="navRoadmapBtn">Roadmap</button>
-          <button class="btn btn-primary btn-sm" id="navProjectsBtn">Build ShopStream</button>
+          <button class="btn btn-primary btn-sm" id="navProjectsBtn">ShopStream Lab</button>
         </div>
       </header>
 
-      <main class="content" id="appContent">
-        <!-- Dynamic view content rendered by app.js -->
-      </main>
+      <main class="content" id="appContent"></main>
     </div>
   </div>
 
-  <!-- Search results popover -->
   <div class="search-modal" id="searchModal" hidden>
     <div class="search-modal-card">
       <div class="search-modal-header">
-        <span id="searchModalTitle">Search Results</span>
-        <button class="icon-btn" id="closeSearchModal" aria-label="Close search">✕</button>
+        <span id="searchModalTitle">Search</span>
+        <button class="icon-btn" id="closeSearchModal" aria-label="Close search">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
       </div>
       <div class="search-modal-body" id="searchResults"></div>
     </div>
   </div>
 
-  <!-- Toast notification -->
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script type="module" src="js/app.js"></script>

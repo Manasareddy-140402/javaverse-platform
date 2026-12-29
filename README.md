@@ -52,3 +52,7 @@ brew install maven
 java -version
 mvn -version
 ```
+
+## Design Credit
+
+Interface refined following [unslop](https://github.com/heydamir/unslop) by Damir Sokolovsky ([@heydamir](https://x.com/heydamir)), licensed under CC BY 4.0.
