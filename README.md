@@ -4,11 +4,11 @@
 
 Learn **Core Java, DSA, SQL, PL/SQL, MongoDB, NoSQL & DynamoDB, Spring Boot, REST APIs, Microservices, Apache Kafka, Docker, Kubernetes, CI/CD & Jenkins, and AWS** from scratch — every track organized **Basic → Intermediate → Advanced** with step-by-step interactive SVG diagrams, the 5-Pillar method, practice labs, quizzes, and the **6-stage ShopStream project**.
 
-## End-to-End Curriculum — 14 Tracks · 180 Topics · 147 Practice Labs · 297 Animated Frames
+## End-to-End Curriculum — 14 Tracks · 200 Topics · 167 Practice Labs · 324 Animated Frames
 
 | Phase | Track | Basic | Intermediate | Advanced | Total |
 | --- | --- | :---: | :---: | :---: | :---: |
-| Phase 1 · Foundation | Core Java | 11 | 8 | 3 | 22 |
+| Phase 1 · Foundation | Core Java *(with Step-by-Step Guides & Output)* | 22 | 15 | 5 | 42 |
 | Phase 1 · Foundation | DSA | 6 | 8 | 4 | 18 |
 | Phase 2 · Data & Backend | Databases & SQL | 9 | 6 | 3 | 18 |
 | Phase 2 · Data & Backend | PL/SQL | 2 | 2 | 1 | 5 |

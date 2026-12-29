@@ -12,6 +12,8 @@ import { DETAIL_P34_TOPICS } from './data/tracks-detail-p34.js';
 import { W3_GFG_CORE_TOPICS } from './data/tracks-w3-gfg-core.js';
 import { W3_GFG_CLOUD_TOPICS } from './data/tracks-w3-gfg-cloud.js';
 import { DEEP_EXTRA_TOPICS } from './data/tracks-deep-extra.js';
+import { JAVA_COMPLETE_BASICS } from './data/tracks-java-basics.js';
+import { JAVA_COMPLETE_INT_ADV } from './data/tracks-java-int-adv.js';
 import { PROJECT_STAGES } from './data/projects.js';
 import { renderAnimationFrame } from './animations.js';
 import { icon, TRACK_ICON_MAP } from './icons.js';
@@ -43,7 +45,9 @@ const ALL_TRACKS = [...CORE_TRACKS, ...DB_FAMILY_TRACKS, ...BACKEND_TRACKS, ...D
     DETAIL_P34_TOPICS[track.id],
     W3_GFG_CORE_TOPICS[track.id],
     W3_GFG_CLOUD_TOPICS[track.id],
-    DEEP_EXTRA_TOPICS[track.id]
+    DEEP_EXTRA_TOPICS[track.id],
+    track.id === 'java' ? JAVA_COMPLETE_BASICS : null,
+    track.id === 'java' ? JAVA_COMPLETE_INT_ADV : null
   )
 }));
 
@@ -150,6 +154,12 @@ function esc(str) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+function fmt(str) {
+  return esc(str)
+    .replace(/\*\*(.+?)\*\*/g, '<strong style="color:var(--text-primary);font-weight:500">$1</strong>')
+    .replace(/`([^`]+)`/g, '<code class="mono" style="color:var(--text-primary);background:var(--bg-raised);padding:1px 5px;border-radius:4px;font-size:0.9em">$1</code>');
 }
 
 function showToast(msg) {
@@ -555,43 +565,48 @@ function renderPillarContent(topic) {
   if (ui.pillarTab === 'importance') {
     return `
       <h3>Importance</h3>
-      <p>${esc(p.importance)}</p>`;
+      <p>${fmt(p.importance)}</p>`;
   }
   if (ui.pillarTab === 'why') {
     return `
       <h3>Why it is used</h3>
-      <p>${esc(p.why)}</p>`;
+      <p>${fmt(p.why)}</p>`;
   }
   if (ui.pillarTab === 'where') {
     return `
       <h3>Where it is used</h3>
-      <ul class="bullet-list">${p.where.map(item => `<li>${esc(item)}</li>`).join('')}</ul>`;
+      <ul class="bullet-list">${p.where.map(item => `<li>${fmt(item)}</li>`).join('')}</ul>`;
   }
   if (ui.pillarTab === 'how') {
     return `
       <h3>How to use</h3>
-      <p>${esc(p.how.intro)}</p>
+      <p>${fmt(p.how.intro)}</p>
       <div class="code-box">
         <div class="code-box-head">
           <span>${esc(p.how.file)} · ${esc(p.how.lang)}</span>
           <button class="copy-btn" data-copy-id="lessonCode">Copy</button>
         </div>
         <pre id="lessonCode"><code>${esc(p.how.code)}</code></pre>
-      </div>`;
+      </div>
+      ${p.how.output ? `
+      <div class="output-box">
+        <div class="output-box-head">Expected output</div>
+        <pre><code>${esc(p.how.output)}</code></pre>
+      </div>` : ''}`;
   }
   return `
     <h3>Conditions and trade-offs</h3>
     <div class="two-col">
       <div class="condition-card use">
         <h4>Use when</h4>
-        <ul class="bullet-list">${p.conditions.useWhen.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+        <ul class="bullet-list">${p.conditions.useWhen.map(x => `<li>${fmt(x)}</li>`).join('')}</ul>
       </div>
       <div class="condition-card avoid">
         <h4>Avoid when</h4>
-        <ul class="bullet-list">${p.conditions.avoidWhen.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+        <ul class="bullet-list">${p.conditions.avoidWhen.map(x => `<li>${fmt(x)}</li>`).join('')}</ul>
       </div>
     </div>
-    <p style="margin-top:16px;font-size:13.5px"><strong style="color:var(--text-primary);font-weight:500">Alternatives:</strong> ${esc(p.conditions.alternatives)}</p>`;
+    <p style="margin-top:16px;font-size:13.5px"><strong style="color:var(--text-primary);font-weight:500">Alternatives:</strong> ${fmt(p.conditions.alternatives)}</p>`;
 }
 
 function renderTopicView() {
@@ -637,6 +652,25 @@ function renderTopicView() {
     </div>
     <section class="pillar-panel">${renderPillarContent(topic)}</section>
 
+    ${topic.deepGuide ? `
+    <section class="deep-guide-card">
+      <h3>Step-by-step explanation</h3>
+      <ol class="guide-steps">${topic.deepGuide.steps.map(s => `<li>${fmt(s)}</li>`).join('')}</ol>
+      ${topic.deepGuide.table ? `
+      <h4>Quick reference</h4>
+      <div class="guide-table-wrap">
+        <table class="guide-table">
+          <thead><tr>${topic.deepGuide.table.headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>
+          <tbody>${topic.deepGuide.table.rows.map(row => `<tr>${row.map(cell => `<td>${fmt(cell)}</td>`).join('')}</tr>`).join('')}</tbody>
+        </table>
+      </div>` : ''}
+      ${topic.deepGuide.mistakes?.length ? `
+      <div class="mistakes-box">
+        <h4>Common mistakes to avoid</h4>
+        <ul>${topic.deepGuide.mistakes.map(m => `<li>${fmt(m)}</li>`).join('')}</ul>
+      </div>` : ''}
+    </section>` : ''}
+
     <div class="callout">
       <div>
         <strong>ShopStream connection · Stage ${topic.projectLink.stage}</strong>
@@ -648,14 +682,14 @@ function renderTopicView() {
     ${topic.practice ? `
     <section class="practice-card">
       <h3>${icon('terminal', 15)}Practice exercise</h3>
-      <p>${esc(topic.practice.task)}</p>
+      <p>${fmt(topic.practice.task)}</p>
       <button class="btn btn-secondary btn-sm" id="togglePracticeSolBtn">${ui.showPracticeSol ? 'Hide solution' : 'Show solution'}</button>
-      ${ui.showPracticeSol ? `<div class="practice-solution">${esc(topic.practice.solution)}</div>` : ''}
+      ${ui.showPracticeSol ? `<div class="practice-solution">${fmt(topic.practice.solution)}</div>` : ''}
     </section>` : ''}
 
     <section class="quiz-card">
       <h3>Check your understanding</h3>
-      <p class="quiz-q">${esc(topic.quiz.question)}</p>
+      <p class="quiz-q">${fmt(topic.quiz.question)}</p>
       <div class="quiz-options">
         ${topic.quiz.options.map((opt, idx) => {
           let cls = 'quiz-opt';
@@ -663,10 +697,10 @@ function renderTopicView() {
             if (idx === topic.quiz.correctIndex) cls += ' correct';
             else if (idx === chosenQuiz) cls += ' wrong';
           }
-          return `<button class="${cls}" data-quiz-idx="${idx}">${esc(opt)}</button>`;
+          return `<button class="${cls}" data-quiz-idx="${idx}">${fmt(opt)}</button>`;
         }).join('')}
       </div>
-      ${answered ? `<div class="quiz-feedback"><strong>${chosenQuiz === topic.quiz.correctIndex ? 'Correct. ' : 'Review: '}</strong>${esc(topic.quiz.explanation)}</div>` : ''}
+      ${answered ? `<div class="quiz-feedback"><strong>${chosenQuiz === topic.quiz.correctIndex ? 'Correct. ' : 'Review: '}</strong>${fmt(topic.quiz.explanation)}</div>` : ''}
     </section>
 
     <div class="lesson-footer-nav">
