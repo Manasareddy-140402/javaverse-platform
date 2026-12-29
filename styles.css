@@ -835,6 +835,48 @@ a:hover { text-decoration-color: var(--accent); }
 .roadmap-chip:hover { background: var(--bg-raised); border-color: var(--line-strong); }
 .roadmap-chip .ui-icon { color: var(--text-muted); }
 
+/* Animation Scene Jump Strip */
+.anim-scene-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-deep);
+}
+.anim-scene-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition: border-color 140ms var(--ease), color 140ms var(--ease), background 140ms var(--ease);
+}
+.anim-scene-pill:hover {
+  border-color: var(--line-strong);
+  color: var(--text-primary);
+}
+.anim-scene-pill.active {
+  border-color: var(--accent-line);
+  background: var(--accent-soft, rgba(224, 130, 68, 0.12));
+  color: var(--text-primary);
+}
+.anim-scene-pill .scene-num {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+.anim-scene-pill.active .scene-num {
+  color: var(--accent);
+}
+
 /* Search Modal */
 .search-modal { position: fixed; inset: 0; z-index: 60; background: rgba(8, 9, 12, 0.72); display: flex; align-items: flex-start; justify-content: center; padding-top: 72px; }
 .search-modal[hidden] { display: none; }

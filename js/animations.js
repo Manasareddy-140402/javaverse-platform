@@ -28,8 +28,9 @@ function esc(str) {
 }
 
 function renderPipeline(anim, stepIdx) {
-  const baseNodes = anim.steps[0].nodes || [];
-  const step = anim.steps[stepIdx] || anim.steps[0];
+  const baseStep = anim.steps.find(s => Array.isArray(s.nodes) && s.nodes.length) || anim.steps[0];
+  const baseNodes = baseStep.nodes || [];
+  const step = anim.steps[stepIdx] || baseStep;
   const nodes = step.nodes || baseNodes;
   const count = nodes.length;
   const width = 860;
@@ -100,7 +101,7 @@ function renderPipeline(anim, stepIdx) {
 }
 
 function renderHub(anim, stepIdx) {
-  const base = anim.steps[0];
+  const base = anim.steps.find(s => s.center || s.satellites) || anim.steps[0];
   const step = anim.steps[stepIdx] || base;
   const center = step.center || base.center;
   const sats = step.satellites || base.satellites || [];
@@ -248,7 +249,7 @@ function renderTree(anim, stepIdx) {
 }
 
 function renderCompare(anim, stepIdx) {
-  const base = anim.steps[0];
+  const base = anim.steps.find(s => s.leftTitle || s.rightTitle) || anim.steps[0];
   const step = anim.steps[stepIdx] || base;
   const leftTitle = step.leftTitle || base.leftTitle;
   const rightTitle = step.rightTitle || base.rightTitle;
@@ -349,10 +350,185 @@ function renderK8s(anim, stepIdx) {
     </svg>`;
 }
 
+function wrapSvgText(str, maxChars = 40, maxLines = 3) {
+  const clean = String(str ?? '')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!clean) return [];
+  const words = clean.split(' ');
+  const lines = [];
+  let cur = '';
+  for (const w of words) {
+    if (!cur) {
+      cur = w.length > maxChars ? w.slice(0, maxChars - 1) + '…' : w;
+    } else if ((cur + ' ' + w).length <= maxChars) {
+      cur += ' ' + w;
+    } else {
+      lines.push(cur);
+      if (lines.length === maxLines) {
+        const last = lines[maxLines - 1];
+        lines[maxLines - 1] = last.length > maxChars - 1 ? last.slice(0, maxChars - 2) + '…' : last + '…';
+        return lines;
+      }
+      cur = w.length > maxChars ? w.slice(0, maxChars - 1) + '…' : w;
+    }
+  }
+  if (cur && lines.length < maxLines) lines.push(cur);
+  return lines;
+}
+
+function truncLine(str, max = 56) {
+  const s = String(str ?? '');
+  return s.length > max ? s.slice(0, max - 1) + '…' : s;
+}
+
+function renderAnalogyMap(anim, stepIdx) {
+  const step = anim.steps[stepIdx] || anim.steps[0];
+  const pairs = (step.pairs || []).slice(0, 4);
+  const analogyLines = wrapSvgText(step.analogy || '', 44, 3);
+  const width = 860;
+  const height = 278;
+
+  const pairSvg = pairs.map((p, i) => {
+    const y = 96 + i * 40;
+    const isHot = i === (step.activePair ?? -1) || step.activePair === undefined;
+    return `
+      <g class="anim-pop">
+        <rect x="40" y="${y}" width="332" height="32" rx="7" fill="${C.bgDeep}" stroke="${isHot ? C.line : C.lineDim}" />
+        <text x="54" y="${y + 20}" fill="${C.sub}" font-size="11.5">${esc(truncLine(p.life, 40))}</text>
+
+        <line x1="376" y1="${y + 16}" x2="478" y2="${y + 16}" stroke="${C.accent}" stroke-width="1.4" class="anim-flow-dash" marker-end="url(#arrHotA)" />
+        <rect x="400" y="${y + 6}" width="56" height="20" rx="5" fill="${C.accentBg}" stroke="${C.accent}" stroke-width="0.9" />
+        <text x="428" y="${y + 19}" text-anchor="middle" fill="${C.accent}" font-family="${C.fontMono}" font-size="9.5">${esc(truncLine(p.tag || 'maps', 9))}</text>
+
+        <rect x="488" y="${y}" width="332" height="32" rx="7" fill="${C.bgActive}" stroke="${C.pos}" stroke-width="1" />
+        <text x="502" y="${y + 20}" fill="${C.text}" font-family="${C.fontMono}" font-size="11">${esc(truncLine(p.tech, 38))}</text>
+      </g>`;
+  }).join('');
+
+  return `
+    <svg class="anim-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(anim.title)}">
+      <defs>
+        <marker id="arrHotA" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+          <path d="M 0 1 L 8 5 L 0 9 z" fill="${C.accent}" />
+        </marker>
+      </defs>
+      <rect x="26" y="14" width="360" height="248" rx="12" fill="${C.bgNode}" stroke="${C.line}" />
+      <text x="44" y="38" fill="${C.accent}" font-family="${C.fontMono}" font-size="10.5" font-weight="500">REAL-LIFE ANALOGY</text>
+      ${analogyLines.map((ln, idx) => `<text x="44" y="${57 + idx * 14}" fill="${C.text}" font-size="11">${esc(ln)}</text>`).join('')}
+
+      <rect x="474" y="14" width="360" height="248" rx="12" fill="${C.bgNode}" stroke="${C.pos}" stroke-width="1.1" />
+      <text x="492" y="38" fill="${C.pos}" font-family="${C.fontMono}" font-size="10.5" font-weight="500">${esc((step.techHeading || 'IN REAL CODE & RUNTIME').toUpperCase())}</text>
+      ${wrapSvgText(step.techSummary || 'Exact objects, roles, and execution parts in this scenario.', 44, 2).map((ln, idx) => `<text x="492" y="${57 + idx * 14}" fill="${C.sub}" font-size="11">${esc(ln)}</text>`).join('')}
+
+      ${pairSvg}
+    </svg>`;
+}
+
+function renderCodeAnatomy(anim, stepIdx) {
+  const step = anim.steps[stepIdx] || anim.steps[0];
+  const lines = (step.lines || []).slice(0, 8);
+  const roles = (step.roles || []).slice(0, 4);
+  const width = 860;
+  const height = 282;
+
+  const codeRows = lines.map((ln, i) => {
+    const y = 66 + i * 24;
+    const isHi = step.highlightLines ? step.highlightLines.includes(i) : false;
+    return `
+      ${isHi ? `<rect x="34" y="${y - 14}" width="484" height="21" rx="4" fill="rgba(224,130,68,0.13)" stroke="${C.accent}" stroke-width="0.8" />` : ''}
+      <text x="44" y="${y}" fill="${isHi ? C.accent : C.muted}" font-family="${C.fontMono}" font-size="10.5">${String(ln.no ?? i + 1).padStart(2, ' ')}</text>
+      <text x="68" y="${y}" fill="${isHi ? C.text : C.sub}" font-family="${C.fontMono}" font-size="10.8">${esc(truncLine(ln.text, 54))}</text>`;
+  }).join('');
+
+  const roleCards = roles.map((r, i) => {
+    const y = 48 + i * 52;
+    const col = i === 0 ? C.accent : i === 1 ? C.pos : C.sub;
+    const bg = i === 0 ? C.accentBg : i === 1 ? C.posBg : C.bgDeep;
+    return `
+      <g class="anim-pop">
+        <line x1="528" y1="${y + 22}" x2="548" y2="${y + 22}" stroke="${col}" stroke-width="1.2" class="anim-flow-dash" />
+        <rect x="550" y="${y}" width="282" height="44" rx="8" fill="${bg}" stroke="${i < 2 ? col : C.line}" stroke-width="1" />
+        <text x="564" y="${y + 17}" fill="${col}" font-family="${C.fontMono}" font-size="9.5" font-weight="500">${esc(truncLine(r.label, 28).toUpperCase())}</text>
+        <text x="564" y="${y + 34}" fill="${C.text}" font-family="${C.fontMono}" font-size="11">${esc(truncLine(r.value, 31))}</text>
+      </g>`;
+  }).join('');
+
+  return `
+    <svg class="anim-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(anim.title)}">
+      <rect x="26" y="14" width="500" height="252" rx="12" fill="${C.bgDeep}" stroke="${C.line}" />
+      <rect x="26" y="14" width="500" height="30" rx="12" fill="${C.bgNode}" stroke="${C.line}" />
+      <rect x="26" y="32" width="500" height="12" fill="${C.bgNode}" />
+      <line x1="26" y1="44" x2="526" y2="44" stroke="${C.line}" />
+      <circle cx="44" cy="29" r="3.5" fill="${C.neg}" opacity="0.7" />
+      <circle cx="56" cy="29" r="3.5" fill="${C.accent}" opacity="0.7" />
+      <circle cx="68" cy="29" r="3.5" fill="${C.pos}" opacity="0.7" />
+      <text x="86" y="33" fill="${C.sub}" font-family="${C.fontMono}" font-size="10.5">${esc(truncLine(step.file || 'Example.java', 42))}</text>
+      <text x="512" y="33" text-anchor="end" fill="${C.muted}" font-family="${C.fontMono}" font-size="10">${esc((step.lang || 'code').toUpperCase())}</text>
+      ${codeRows}
+
+      <text x="550" y="33" fill="${C.muted}" font-family="${C.fontMono}" font-size="10.5" font-weight="500">ANATOMY · WHICH PART IS WHAT</text>
+      ${roleCards}
+    </svg>`;
+}
+
+function renderConversion(anim, stepIdx) {
+  const step = anim.steps[stepIdx] || anim.steps[0];
+  const src = step.source || {};
+  const eng = step.engine || {};
+  const res = step.result || {};
+  const width = 860;
+  const height = 270;
+
+  const drawStage = (x, w, stage, stroke, bg, labelColor, idxLabel) => {
+    const bullets = (stage.items || []).slice(0, 3);
+    return `
+      <g class="anim-pop">
+        <rect x="${x}" y="38" width="${w}" height="156" rx="12" fill="${bg}" stroke="${stroke}" stroke-width="1.3" />
+        <text x="${x + 16}" y="60" fill="${labelColor}" font-family="${C.fontMono}" font-size="10" font-weight="500">${esc(idxLabel)}</text>
+        <text x="${x + 16}" y="82" fill="${C.text}" font-size="13.5" font-weight="500">${esc(truncLine(stage.title, 22))}</text>
+        <text x="${x + 16}" y="100" fill="${C.muted}" font-family="${C.fontMono}" font-size="10.5">${esc(truncLine(stage.sub, 25))}</text>
+        <line x1="${x + 16}" y1="112" x2="${x + w - 16}" y2="112" stroke="${C.lineDim}" />
+        ${bullets.map((b, i) => `<text x="${x + 16}" y="${132 + i * 21}" fill="${C.sub}" font-family="${C.fontMono}" font-size="10.5">${esc(truncLine(b, 26))}</text>`).join('')}
+      </g>`;
+  };
+
+  const whyLines = wrapSvgText(step.whyNote || '', 96, 2);
+
+  return `
+    <svg class="anim-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(anim.title)}">
+      <defs>
+        <marker id="arrConv" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 8 5 L 0 9 z" fill="${C.accent}" />
+        </marker>
+      </defs>
+      <text x="430" y="22" text-anchor="middle" fill="${C.muted}" font-family="${C.fontMono}" font-size="10.5" font-weight="500">HOW CODE CONVERTS &amp; EXECUTES AT RUNTIME</text>
+      ${drawStage(30, 232, src, C.line, C.bgNode, C.sub, '01 · SOURCE / BLUEPRINT')}
+      <line x1="266" y1="116" x2="306" y2="116" stroke="${C.accent}" stroke-width="1.8" class="anim-flow-dash" marker-end="url(#arrConv)" />
+      <text x="286" y="106" text-anchor="middle" fill="${C.accent}" font-family="${C.fontMono}" font-size="9.5">${esc(truncLine(step.arrow1 || 'parses', 10))}</text>
+
+      ${drawStage(314, 232, eng, C.accent, C.accentBg, C.accent, '02 · ENGINE / CONVERTER')}
+      <line x1="550" y1="116" x2="590" y2="116" stroke="${C.pos}" stroke-width="1.8" class="anim-flow-dash" marker-end="url(#arrConv)" />
+      <text x="570" y="106" text-anchor="middle" fill="${C.pos}" font-family="${C.fontMono}" font-size="9.5">${esc(truncLine(step.arrow2 || 'runs', 10))}</text>
+
+      ${drawStage(598, 232, res, C.pos, C.posBg, C.pos, '03 · RUNTIME / OUTPUT')}
+
+      <rect x="30" y="210" width="800" height="46" rx="9" fill="${C.bgNode}" stroke="${C.line}" />
+      <text x="48" y="228" fill="${C.accent}" font-family="${C.fontMono}" font-size="9.5" font-weight="500">WHY THIS MATTERS</text>
+      ${whyLines.map((ln, idx) => `<text x="48" y="${245 + idx * 14}" fill="${C.text}" font-size="11.5">${esc(ln)}</text>`).join('')}
+    </svg>`;
+}
+
 export function renderAnimationFrame(anim, stepIdx = 0) {
   if (!anim || !anim.steps || anim.steps.length === 0) return '';
   const safeIdx = Math.max(0, Math.min(stepIdx, anim.steps.length - 1));
-  switch (anim.mode) {
+  const mode = anim.steps[safeIdx]?.mode || anim.mode;
+  switch (mode) {
+    case 'analogy-map': return renderAnalogyMap(anim, safeIdx);
+    case 'code-anatomy': return renderCodeAnatomy(anim, safeIdx);
+    case 'conversion': return renderConversion(anim, safeIdx);
     case 'pipeline': return renderPipeline(anim, safeIdx);
     case 'hub': return renderHub(anim, safeIdx);
     case 'buckets': return renderBuckets(anim, safeIdx);

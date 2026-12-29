@@ -246,15 +246,24 @@ function startAnimLoop({ speakNow = false } = {}) {
 function updateAnimStageDom() {
   const anim = getActiveAnimation();
   if (!anim) return;
+  const step = anim.steps[ui.animStep] || anim.steps[0];
   const wrap = document.getElementById('animCanvasWrap');
   const capText = document.getElementById('animCaptionText');
   const stepBadge = document.getElementById('animStepBadge');
+  const sceneTag = document.getElementById('animSceneTag');
   const dotsWrap = document.getElementById('animDots');
+  const sceneStrip = document.getElementById('animSceneStrip');
   if (wrap) wrap.innerHTML = renderAnimationFrame(anim, ui.animStep);
-  if (capText) capText.textContent = anim.steps[ui.animStep]?.caption || '';
+  if (capText) capText.textContent = step?.caption || '';
   if (stepBadge) stepBadge.textContent = `${ui.animStep + 1} / ${anim.steps.length}`;
+  if (sceneTag) sceneTag.textContent = step?.scene || 'Diagram';
   if (dotsWrap) {
     dotsWrap.querySelectorAll('.anim-dot-btn').forEach((btn, idx) => {
+      btn.classList.toggle('active', idx === ui.animStep);
+    });
+  }
+  if (sceneStrip) {
+    sceneStrip.querySelectorAll('.anim-scene-pill').forEach((btn, idx) => {
       btn.classList.toggle('active', idx === ui.animStep);
     });
   }
@@ -379,15 +388,21 @@ function renderBreadcrumbs() {
 function renderAnimPlayerHtml(anim) {
   if (!anim) return '';
   const step = anim.steps[ui.animStep] || anim.steps[0];
-  const dots = anim.steps.map((_, i) =>
-    `<button class="anim-dot-btn ${i === ui.animStep ? 'active' : ''}" data-anim-dot="${i}" aria-label="Go to step ${i + 1}"></button>`
+  const dots = anim.steps.map((s, i) =>
+    `<button class="anim-dot-btn ${i === ui.animStep ? 'active' : ''}" data-anim-dot="${i}" title="${esc(s.scene || `Step ${i + 1}`)}" aria-label="Go to step ${i + 1}"></button>`
   ).join('');
+  const scenePills = anim.steps.some(s => s.scene)
+    ? `<div class="anim-scene-strip" id="animSceneStrip" role="tablist" aria-label="Animation scenes">
+        ${anim.steps.map((s, i) => `<button class="anim-scene-pill ${i === ui.animStep ? 'active' : ''}" data-anim-dot="${i}" role="tab"><span class="scene-num">${i + 1}</span><span>${esc(s.scene || `Step ${i + 1}`)}</span></button>`).join('')}
+      </div>`
+    : '';
   return `
     <section class="anim-stage-card" aria-label="Interactive diagram">
       <div class="anim-stage-header">
         <span class="anim-stage-title">${esc(anim.title)}</span>
-        <span class="quiet-tag">Diagram</span>
+        <span class="quiet-tag accent" id="animSceneTag">${esc(step.scene || 'Diagram')}</span>
       </div>
+      ${scenePills}
       <div class="anim-canvas-wrap" id="animCanvasWrap">
         ${renderAnimationFrame(anim, ui.animStep)}
       </div>

@@ -294,20 +294,367 @@ function buildDeepGuide(topic) {
   };
 }
 
+const ENGINE_META = {
+  java: { engine: 'javac + JVM 21', sub: 'Bytecode → JIT Runtime', arrow1: 'compiles', arrow2: 'executes', resultTitle: 'Live Heap Objects', resultSub: 'Stack frames + output' },
+  dsa: { engine: 'JVM Call Stack & Heap', sub: 'Step-by-step trace', arrow1: 'traces', arrow2: 'returns', resultTitle: 'Optimal Result', resultSub: 'Lower time / space' },
+  database: { engine: 'SQL Query Planner', sub: 'Parser → Optimizer', arrow1: 'plans', arrow2: 'scans', resultTitle: 'Result Set / Table', resultSub: 'Indexed row pages' },
+  plsql: { engine: 'Oracle PL/SQL Engine', sub: 'Procedural + SQL switch', arrow1: 'blocks', arrow2: 'commits', resultTitle: 'DB State Updated', resultSub: 'Fewer round-trips' },
+  mongodb: { engine: 'MongoDB Wire Engine', sub: 'BSON + Aggregation', arrow1: 'parses', arrow2: 'streams', resultTitle: 'Matched Documents', resultSub: 'Projected JSON result' },
+  'nosql-dynamodb': { engine: 'DynamoDB Request Router', sub: 'Partition hash lookup', arrow1: 'hashes', arrow2: 'reads', resultTitle: 'Single-Digit ms Item', resultSub: 'PK + SK slot lookup' },
+  'spring-boot': { engine: 'Spring IoC Container', sub: 'Beans + AOP Proxies', arrow1: 'wires', arrow2: 'serves', resultTitle: 'Managed App Context', resultSub: 'Auto-injected beans' },
+  'rest-api': { engine: 'DispatcherServlet + Jackson', sub: 'JSON ↔ Java DTO', arrow1: 'maps', arrow2: 'writes', resultTitle: 'HTTP Response JSON', resultSub: 'Status + payload' },
+  microservices: { engine: 'Gateway + Service Mesh', sub: 'Resilience + Tracing', arrow1: 'routes', arrow2: 'guards', resultTitle: 'Isolated Service Call', resultSub: 'Traceable + fault-safe' },
+  kafka: { engine: 'Kafka Broker Cluster', sub: 'Partitioned Commit Log', arrow1: 'appends', arrow2: 'fans out', resultTitle: 'Ordered Event Stream', resultSub: 'Durable offset log' },
+  docker: { engine: 'Docker BuildKit & Engine', sub: 'Layers + Namespaces', arrow1: 'builds', arrow2: 'isolates', resultTitle: 'Running Container', resultSub: 'Immutable image layer' },
+  kubernetes: { engine: 'K8s Control Plane', sub: 'API → Scheduler → kubelet', arrow1: 'schedules', arrow2: 'reconciles', resultTitle: 'Healthy Cluster Pods', resultSub: 'Desired = Actual' },
+  'cicd-jenkins': { engine: 'Jenkins Controller + Agent', sub: 'Build → Test → Scan', arrow1: 'triggers', arrow2: 'ships', resultTitle: 'Verified Artifact', resultSub: 'Tagged image / JAR' },
+  aws: { engine: 'AWS Control Plane & IaC', sub: 'IAM → VPC → Multi-AZ', arrow1: 'plans', arrow2: 'provisions', resultTitle: 'Managed Cloud Infra', resultSub: 'Replicated & secured' }
+};
+
+function cleanCodeLine(s) {
+  return String(s ?? '').replace(/\s+$/, '');
+}
+
+function shortIdent(s, max = 30) {
+  const clean = String(s ?? '').replace(/\s+/g, ' ').trim();
+  return clean.length > max ? clean.slice(0, max - 1) + '…' : clean;
+}
+
+function analyzeCode(topic, track) {
+  const how = topic.pillars?.how || {};
+  const lang = (how.lang || 'text').toLowerCase();
+  const file = how.file || 'Example';
+  const rawLines = String(how.code || '').split('\n');
+
+  // Keep meaningful non-empty lines (skip pure banner comments when picking display slice)
+  const indexed = rawLines
+    .map((text, idx) => ({ no: idx + 1, raw: cleanCodeLine(text), trimmed: text.trim() }))
+    .filter(l => l.trimmed.length > 0);
+  const display = indexed.slice(0, 8).map(l => ({ no: l.no, text: l.raw }));
+
+  // Helper to find first line index matching regex
+  const findIdx = (rx) => display.findIndex(l => rx.test(l.text));
+
+  const code = String(how.code || '');
+  const codeNoComments = code
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*(?:--|#).*$/gm, '')
+    .replace(/\/\/.*$/gm, '');
+  const searchSource = `${codeNoComments}\n${String(how.output || '')}`;
+  const roles = [];
+  const hi = new Set();
+  const pairs = [];
+
+  if (lang === 'java' || lang === 'groovy') {
+    const classMatch = codeNoComments.match(/(?:public\s+|final\s+|sealed\s+|abstract\s+)?(class|interface|record|enum)\s+([A-Za-z_]\w*)/);
+    const varNewMatch = searchSource.match(/\b(?:var|[A-Z][\w<>,\s]*)\s+([a-z_]\w*)\s*=\s*new\s+([A-Za-z_][\w<>]*)\s*\(/);
+    const newOnlyMatch = searchSource.match(/new\s+([A-Za-z_][\w<>]*)\s*\(/);
+    const methodMatch = codeNoComments.match(/(?:public|private|protected|static)\s+(?:[\w<>\[\],]+\s+)+([a-z_]\w*)\s*\(/);
+    const annoMatch = codeNoComments.match(/@([A-Z]\w+)/);
+    const stageMatch = codeNoComments.match(/stage\s*\(\s*['"]([^'"]+)['"]/);
+
+    if (lang === 'groovy' && stageMatch) {
+      roles.push({ label: 'Pipeline Blueprint', value: 'Jenkinsfile stages' });
+      roles.push({ label: 'Stage Executed', value: stageMatch[1] });
+      roles.push({ label: 'Environment / Var', value: (code.match(/([A-Z_]{3,})\s*=/) || [])[1] || 'agent any' });
+      roles.push({ label: 'Result Artifact', value: 'Tested image / JAR' });
+      const i0 = findIdx(/pipeline|stages/);
+      const i1 = findIdx(/stage\s*\(/);
+      if (i0 >= 0) hi.add(i0);
+      if (i1 >= 0) hi.add(i1);
+      pairs.push(
+        { life: 'Recipe card / checklist', tag: 'blueprint', tech: 'Jenkinsfile pipeline' },
+        { life: 'Inspection station', tag: 'object', tech: `stage("${stageMatch[1]}")` },
+        { life: 'Pass / fail stamp', tag: 'action', tech: 'Test & security gate' },
+        { life: 'Approved box shipped', tag: 'result', tech: 'Tagged artifact' }
+      );
+    } else {
+      const blueprintName = classMatch ? `${classMatch[1]} ${classMatch[2]}` : (annoMatch ? `@${annoMatch[1]} bean` : file);
+      const objectText = varNewMatch
+        ? `${varNewMatch[1]} = new ${varNewMatch[2]}()`
+        : (newOnlyMatch ? `new ${newOnlyMatch[1]}() object` : (annoMatch ? `Spring-managed @${annoMatch[1]}` : 'Runtime JVM instance'));
+      const actionText = methodMatch ? `${methodMatch[1]}()` : 'Executes logic step by step';
+      const outFirst = how.output ? how.output.split('\n')[0] : 'State updated / value returned';
+
+      roles.push({ label: classMatch ? `${classMatch[1]} Blueprint` : 'Code Blueprint', value: shortIdent(blueprintName, 30) });
+      roles.push({ label: 'Object / Instance', value: shortIdent(objectText, 30) });
+      roles.push({ label: 'Action / Method', value: shortIdent(actionText, 30) });
+      roles.push({ label: 'Output / Effect', value: shortIdent(outFirst, 30) });
+
+      const iClass = findIdx(/\b(class|interface|record|enum)\s+\w+/);
+      const iNew = findIdx(/\bnew\s+\w+|@Service|@RestController|@Bean|@KafkaListener/);
+      const iMeth = findIdx(/\b(public|private|static)\s+[\w<>\[\]]+\s+[a-z]\w*\s*\(/);
+      [iClass, iNew >= 0 ? iNew : iMeth].forEach(i => { if (i >= 0) hi.add(i); });
+
+      pairs.push(
+        { life: 'Blueprint / template', tag: 'class', tech: shortIdent(blueprintName, 32) },
+        { life: 'Real thing built from it', tag: 'object', tech: shortIdent(objectText, 32) },
+        { life: 'Action performed on it', tag: 'method', tech: shortIdent(actionText, 32) },
+        { life: 'Visible outcome', tag: 'output', tech: shortIdent(outFirst, 32) }
+      );
+    }
+  } else if (lang === 'sql' || track.id === 'database' || track.id === 'plsql') {
+    const tblMatch = codeNoComments.match(/\b(?:FROM|INTO|UPDATE|TABLE)\s+(?:IF NOT EXISTS\s+|IF EXISTS\s+)?([a-zA-Z_][\w.]*)/i);
+    const idxMatch = codeNoComments.match(/\bCREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:CONCURRENTLY\s+)?(?:IF NOT EXISTS\s+)?([a-zA-Z_]\w*)/i);
+    const procMatch = codeNoComments.match(/\b(?:PROCEDURE|FUNCTION|TRIGGER|PACKAGE)\s+(?:OR REPLACE\s+)?([a-zA-Z_]\w*)/i);
+    const varMatch = codeNoComments.match(/\b(v_[a-zA-Z_]\w*)\b/i);
+    const whereMatch = codeNoComments.match(/\bWHERE\s+([^\n;]+)/i);
+    const verb = (codeNoComments.match(/\b(CREATE TABLE|CREATE INDEX|SELECT|INSERT|UPDATE|DELETE|DECLARE|BEGIN|WITH)\b/i) || [])[1] || 'SQL';
+    const target = procMatch ? procMatch[1] : (tblMatch ? tblMatch[1] : (idxMatch ? idxMatch[1] : (varMatch ? varMatch[1] : 'PL/SQL block')));
+    const targetLabel = procMatch ? `Program ${procMatch[1]}` : (idxMatch ? `Index ${idxMatch[1]}` : (tblMatch ? `Table ${tblMatch[1]}` : (varMatch ? `Variable ${varMatch[1]}` : 'PL/SQL Block')));
+
+    roles.push({ label: 'Command / Statement', value: shortIdent(`${verb.toUpperCase()} · ${target}`, 30) });
+    roles.push({ label: 'Target DB Object', value: shortIdent(targetLabel, 30) });
+    roles.push({ label: 'Rule / Filter', value: shortIdent(whereMatch ? whereMatch[1] : 'Procedural logic / constraints', 30) });
+    roles.push({ label: 'DB Outcome', value: shortIdent(how.output ? how.output.split('\n')[0] : 'Rows returned or saved', 30) });
+
+    const i0 = findIdx(/^\s*(CREATE|SELECT|INSERT|UPDATE|DELETE|DECLARE|WITH)\b/i);
+    const i1 = findIdx(/\b(WHERE|INDEX|PRIMARY KEY|JOIN|GROUP BY|RETURN|EXCEPTION|IF)\b/i);
+    if (i0 >= 0) hi.add(i0);
+    if (i1 >= 0) hi.add(i1);
+
+    pairs.push(
+      { life: 'Filing cabinet / form', tag: tblMatch ? 'table' : 'block', tech: shortIdent(targetLabel, 32) },
+      { life: 'Index tab / bookmark', tag: 'lookup', tech: shortIdent(idxMatch ? idxMatch[1] : 'Query plan / variables', 32) },
+      { life: 'Instruction / filter rule', tag: 'query', tech: shortIdent(verb.toUpperCase(), 32) },
+      { life: 'Matching folder pulled', tag: 'rows', tech: 'Result set / commit' }
+    );
+  } else if (lang === 'dockerfile' || track.id === 'docker') {
+    const fromMatch = codeNoComments.match(/^FROM\s+([^\s]+)/im);
+    const copyMatch = codeNoComments.match(/^COPY\s+(.+)$/im);
+    const entryMatch = codeNoComments.match(/^(?:ENTRYPOINT|CMD)\s+(.+)$/im);
+    roles.push({ label: 'Base Image Layer', value: shortIdent(fromMatch ? fromMatch[1] : 'OS + JRE base', 30) });
+    roles.push({ label: 'Artifact Added', value: shortIdent(copyMatch ? copyMatch[1] : 'App JAR / config', 30) });
+    roles.push({ label: 'Startup Command', value: shortIdent(entryMatch ? entryMatch[1] : 'java -jar app.jar', 30) });
+    roles.push({ label: 'Runtime Object', value: 'Isolated container process' });
+    const iFrom = findIdx(/^FROM\s/i);
+    const iEntry = findIdx(/^(ENTRYPOINT|CMD|COPY)\s/i);
+    if (iFrom >= 0) hi.add(iFrom);
+    if (iEntry >= 0) hi.add(iEntry);
+    pairs.push(
+      { life: 'Blueprints / iron mold', tag: 'image', tech: shortIdent(fromMatch ? fromMatch[1] : 'Docker Image', 32) },
+      { life: 'Packed sealed crate', tag: 'layer', tech: shortIdent(copyMatch ? copyMatch[1] : 'COPY app layers', 32) },
+      { life: 'Running copy stamped', tag: 'object', tech: 'Container process' },
+      { life: 'Works anywhere shipped', tag: 'result', tech: 'Same on laptop & EKS' }
+    );
+  } else if (lang === 'yaml' || track.id === 'kubernetes') {
+    const kindMatch = codeNoComments.match(/kind:\s*([A-Za-z]+)/);
+    const nameMatch = codeNoComments.match(/name:\s*([A-Za-z0-9\-_.]+)/);
+    const repMatch = codeNoComments.match(/replicas:\s*(\d+)/);
+    const kind = kindMatch ? kindMatch[1] : 'Resource';
+    roles.push({ label: 'Spec Kind', value: shortIdent(kind, 30) });
+    roles.push({ label: 'Named Object', value: shortIdent(nameMatch ? nameMatch[1] : 'order-service', 30) });
+    roles.push({ label: 'Desired State', value: repMatch ? `${repMatch[1]} healthy replicas` : 'Declarative YAML rules' });
+    roles.push({ label: 'Live Cluster Object', value: 'Running Pod(s) on Node' });
+    const iK = findIdx(/kind:|replicas:|selector:|image:/);
+    const iN = findIdx(/replicas:|ports:|readinessProbe:|limits:/);
+    if (iK >= 0) hi.add(iK);
+    if (iN >= 0) hi.add(iN);
+    pairs.push(
+      { life: 'Desired thermostat target', tag: 'spec', tech: shortIdent(`${kind} YAML`, 32) },
+      { life: 'Named unit managed', tag: 'object', tech: shortIdent(nameMatch ? nameMatch[1] : 'order-service', 32) },
+      { life: 'Auto-correcting loop', tag: 'engine', tech: 'K8s Reconciliation' },
+      { life: 'Healthy rooms maintained', tag: 'pods', tech: repMatch ? `${repMatch[1]} Running Pods` : 'Healthy Pods' }
+    );
+  } else if (lang === 'hcl' || track.id === 'aws') {
+    const resMatch = codeNoComments.match(/resource\s+"([^"]+)"\s+"([^"]+)"/);
+    const labelVal = resMatch ? `${resMatch[1]}` : (file || 'AWS config');
+    const nameVal = resMatch ? resMatch[2] : 'cloud_resource';
+    roles.push({ label: 'Infra Blueprint', value: shortIdent(labelVal, 30) });
+    roles.push({ label: 'Resource Object', value: shortIdent(nameVal, 30) });
+    roles.push({ label: 'Policy / Boundary', value: 'IAM, VPC, or AZ rule' });
+    roles.push({ label: 'Live AWS Outcome', value: 'Provisioned & auditable' });
+    const i0 = findIdx(/resource|ingress|effect|statement|cidr/i);
+    if (i0 >= 0) hi.add(i0);
+    pairs.push(
+      { life: 'Architectural blueprint', tag: 'iac', tech: shortIdent(file, 32) },
+      { life: 'Room / lock built', tag: 'object', tech: shortIdent(nameVal, 32) },
+      { life: 'Builder crew executes', tag: 'engine', tech: 'Terraform / AWS API' },
+      { life: 'Live secured campus', tag: 'result', tech: 'Multi-AZ AWS resource' }
+    );
+  } else if (lang === 'json' || track.id === 'mongodb') {
+    const idMatch = codeNoComments.match(/"(_id|sku|pk|PK)"\s*:\s*([^,\n]+)/);
+    const keyCount = (codeNoComments.match(/"[^"]+"\s*:/g) || []).length;
+    roles.push({ label: 'Document / Payload', value: shortIdent(file, 30) });
+    roles.push({ label: 'Key Identifier', value: shortIdent(idMatch ? `${idMatch[1]}: ${idMatch[2]}` : 'ObjectId / Key', 30) });
+    roles.push({ label: 'Fields / Shape', value: `${Math.max(1, keyCount)} structured fields` });
+    roles.push({ label: 'Stored / Returned', value: 'BSON doc or JSON object' });
+    const i0 = findIdx(/"_id"|"sku"|"\$|aggregate|match|group/i);
+    if (i0 >= 0) hi.add(i0);
+    pairs.push(
+      { life: 'Labeled folder jacket', tag: 'doc', tech: shortIdent(file, 32) },
+      { life: 'Folder ID sticker', tag: 'key', tech: shortIdent(idMatch ? idMatch[1] : '_id / PK', 32) },
+      { life: 'Nested sheets inside', tag: 'fields', tech: 'Embedded JSON object' },
+      { life: 'Single-trip fetch', tag: 'result', tech: 'No expensive joins' }
+    );
+  } else {
+    roles.push({ label: 'Scenario Blueprint', value: shortIdent(file, 30) });
+    roles.push({ label: 'Core Component', value: shortIdent(topic.title, 30) });
+    roles.push({ label: 'Runtime Rule', value: shortIdent(topic.pillars?.conditions?.useWhen?.[0] || 'Design rule', 30) });
+    roles.push({ label: 'Outcome', value: 'Cleaner scalable system' });
+    hi.add(0);
+    if (display.length > 2) hi.add(2);
+    pairs.push(
+      { life: 'Problem we face daily', tag: 'why', tech: shortIdent(topic.title, 32) },
+      { life: 'Structure / blueprint', tag: 'spec', tech: shortIdent(file, 32) },
+      { life: 'Component doing work', tag: 'object', tech: `${track.shortTitle} runtime` },
+      { life: 'Payoff in production', tag: 'result', tech: `ShopStream Stage ${topic.projectLink?.stage || 1}` }
+    );
+  }
+
+  return { file, lang, display, hi: [...hi], roles, pairs };
+}
+
+function buildAnalogyMapStep(topic, track, analogy, analysis) {
+  const pairTalk = analysis.pairs
+    .slice(0, 3)
+    .map(p => `${p.life} maps to ${p.tech}`)
+    .join('. ');
+  return {
+    mode: 'analogy-map',
+    scene: 'Analogy',
+    analogy,
+    techHeading: `In ${track.shortTitle} · ${analysis.file}`,
+    techSummary: `See which part is the blueprint, object, action, and result in this scenario.`,
+    pairs: analysis.pairs,
+    caption: `Analogy mapped to real code: see how each real-world part corresponds to ${analysis.file} at runtime.`,
+    audio: `${topic.definition} Here is the real life analogy: ${analogy} Now map each piece straight to code: ${pairTalk}.`
+  };
+}
+
+function buildCodeAnatomyStep(topic, track, analysis) {
+  const firstRole = analysis.roles[0];
+  const secondRole = analysis.roles[1];
+  const thirdRole = analysis.roles[2];
+  return {
+    mode: 'code-anatomy',
+    scene: 'Code',
+    file: analysis.file,
+    lang: analysis.lang,
+    lines: analysis.display,
+    highlightLines: analysis.hi,
+    roles: analysis.roles,
+    caption: `Code anatomy (${analysis.file}): highlighted lines show the blueprint (${firstRole.value}) and runtime part (${secondRole.value}).`,
+    audio: `Now look at the actual code in ${analysis.file}. ${firstRole.label} is ${firstRole.value}. ${secondRole.label} is ${secondRole.value}. And ${thirdRole.label} is ${thirdRole.value}. Notice how each highlighted line plays one clear role instead of mixing everything together.`
+  };
+}
+
+function buildConversionStep(topic, track, analysis) {
+  const meta = ENGINE_META[track.id] || ENGINE_META.java;
+  const outLines = topic.pillars?.how?.output
+    ? topic.pillars.how.output.split('\n').filter(Boolean).slice(0, 3)
+    : analysis.roles.slice(1, 4).map(r => `${r.value}`);
+  const whyNote = (topic.pillars?.why || topic.summary || '').replace(/\s+/g, ' ').trim();
+  return {
+    mode: 'conversion',
+    scene: 'Converts',
+    arrow1: meta.arrow1,
+    arrow2: meta.arrow2,
+    source: {
+      title: analysis.file,
+      sub: `${analysis.lang.toUpperCase()} source`,
+      items: analysis.roles.slice(0, 3).map(r => `${r.value}`)
+    },
+    engine: {
+      title: meta.engine,
+      sub: meta.sub,
+      items: [
+        `Reads ${analysis.lang} rules`,
+        `Applies ${track.shortTitle} checks`,
+        'Produces live state'
+      ]
+    },
+    result: {
+      title: meta.resultTitle,
+      sub: meta.resultSub,
+      items: outLines
+    },
+    whyNote,
+    caption: `How it converts: ${analysis.file} passes through ${meta.engine} and becomes ${meta.resultTitle.toLowerCase()} at runtime.`,
+    audio: `Here is how this code actually converts and runs behind the scenes. Step 1: ${analysis.file} holds your written ${analysis.lang} blueprint. Step 2: ${meta.engine} ${meta.arrow1} it and applies ${track.shortTitle} rules. Step 3: it ${meta.arrow2} into ${meta.resultTitle}, producing ${outLines[0] || 'the expected output'}. Why does this matter? ${whyNote}`
+  };
+}
+
+function buildTakeawayStep(topic, track) {
+  const stage = topic.projectLink?.stage || 1;
+  const useWhen = topic.pillars?.conditions?.useWhen?.[0] || 'Your system needs this capability cleanly.';
+  return {
+    mode: 'pipeline',
+    scene: 'Takeaway',
+    nodes: [
+      { id: 'def', label: 'Definition', sub: track.shortTitle },
+      { id: 'ana', label: 'Analogy', sub: 'Mental model' },
+      { id: 'cod', label: 'Code & Runtime', sub: topic.pillars?.how?.file || 'Example' },
+      { id: 'prj', label: `ShopStream S${stage}`, sub: 'Real project' }
+    ],
+    activeIndex: 3,
+    packet: { from: 0, to: 3, label: 'Apply in prod' },
+    caption: `When to use: ${useWhen} Practiced inside ShopStream Stage ${stage}.`,
+    audio: `Final takeaway for ${topic.title}. ${buildTakeaway(topic).trim()} You apply this directly inside ShopStream Stage ${stage}: ${topic.projectLink?.text || ''}`
+  };
+}
+
+function buildEnrichedAnimation(topic, track, analogy) {
+  const anim = topic.animation;
+  if (!anim || !anim.steps?.length) return anim;
+
+  // Preserve hand-authored rich animations (like the 4 OOP pillars with 6 custom frames + scripts)
+  const isHandRich = Boolean(topic.definition) && anim.steps.length >= 5 && anim.steps.every(s => Boolean(s.audio));
+  if (isHandRich) {
+    return {
+      ...anim,
+      steps: anim.steps.map((s, i) => ({
+        ...s,
+        scene: s.scene || (i === 0 ? 'Concept' : i === anim.steps.length - 1 ? 'Takeaway' : `Step ${i + 1}`)
+      }))
+    };
+  }
+
+  const analysis = analyzeCode(topic, track);
+  const origSteps = anim.steps.map((st, idx) => ({
+    ...st,
+    // Keep original animation mode explicit when mixed with new step modes
+    mode: st.mode || anim.mode,
+    // Inherit base nodes/center/left/right from orig step 0 so step order shifts never drop base fields!
+    ...(anim.steps[0]?.nodes && !st.nodes ? { nodes: anim.steps[0].nodes } : {}),
+    ...(anim.steps[0]?.center && !st.center ? { center: anim.steps[0].center } : {}),
+    ...(anim.steps[0]?.satellites && !st.satellites ? { satellites: anim.steps[0].satellites } : {}),
+    ...(anim.steps[0]?.leftTitle && !st.leftTitle ? { leftTitle: anim.steps[0].leftTitle, rightTitle: anim.steps[0].rightTitle, leftItems: anim.steps[0].leftItems, rightItems: anim.steps[0].rightItems } : {}),
+    scene: idx === 0 ? 'Diagram' : `Flow ${idx + 1}`,
+    audio: st.audio || `Visual flow: ${(st.caption || '').replace(/^Step\s+\d+\s*[—–-]\s*/i, '').trim()}`
+  }));
+
+  const steps = [
+    buildAnalogyMapStep(topic, track, analogy, analysis),
+    origSteps[0],
+    buildCodeAnatomyStep(topic, track, analysis),
+    buildConversionStep(topic, track, analysis)
+  ];
+
+  // Include 1 extra original diagram step when present so multi-frame diagrams shine too
+  if (origSteps.length > 1) {
+    const extra = origSteps[1];
+    steps.push({
+      ...extra,
+      scene: 'Trace',
+      audio: `${extra.audio} ${buildTakeaway(topic).trim()}`.trim()
+    });
+  } else {
+    steps.push(buildTakeawayStep(topic, track));
+  }
+
+  return { ...anim, steps };
+}
+
 export function enrichTopic(topic, track) {
   const definition = buildDefinition(topic, track);
   const analogy = buildAnalogy(topic, track);
-  const steps = topic.animation?.steps || [];
-  const enrichedSteps = steps.map((st, idx) => ({
-    ...st,
-    audio: buildAudioScript(st, idx, steps.length, topic, definition, analogy)
-  }));
+  const topicWithDefs = { ...topic, definition, analogy };
+  const animation = buildEnrichedAnimation(topicWithDefs, track, analogy);
 
   return {
-    ...topic,
-    definition,
-    analogy,
-    animation: topic.animation ? { ...topic.animation, steps: enrichedSteps } : topic.animation,
-    deepGuide: buildDeepGuide(topic)
+    ...topicWithDefs,
+    animation,
+    deepGuide: buildDeepGuide(topicWithDefs)
   };
 }
