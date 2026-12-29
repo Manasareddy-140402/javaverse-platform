@@ -1,10 +1,22 @@
 import { CORE_TRACKS } from './data/tracks-core.js';
 import { BACKEND_TRACKS } from './data/tracks-backend.js';
 import { DEVOPS_TRACKS } from './data/tracks-devops.js';
+import { PHASE1_EXTRA_TOPICS } from './data/tracks-phase1-extra.js';
+import { PHASE2_EXTRA_TOPICS } from './data/tracks-phase2-extra.js';
+import { PHASE34_EXTRA_TOPICS } from './data/tracks-phase34-extra.js';
 import { PROJECT_STAGES } from './data/projects.js';
 import { renderAnimationFrame } from './animations.js';
 
-const ALL_TRACKS = [...CORE_TRACKS, ...BACKEND_TRACKS, ...DEVOPS_TRACKS];
+const EXTRA_BY_TRACK = {
+  ...PHASE1_EXTRA_TOPICS,
+  ...PHASE2_EXTRA_TOPICS,
+  ...PHASE34_EXTRA_TOPICS
+};
+
+const ALL_TRACKS = [...CORE_TRACKS, ...BACKEND_TRACKS, ...DEVOPS_TRACKS].map(track => ({
+  ...track,
+  topics: [...track.topics, ...(EXTRA_BY_TRACK[track.id] || [])]
+}));
 const ALL_TOPICS = ALL_TRACKS.flatMap(t => t.topics.map((topic, idx) => ({ ...topic, trackId: t.id, trackTitle: t.title, trackColor: t.color, order: idx + 1 })));
 
 const STORAGE_KEY = 'javaverse_state_v1';
@@ -40,7 +52,8 @@ const ui = {
   animPlaying: true,
   animSpeed: 1,
   animTimer: null,
-  expandedTrack: 'java'
+  expandedTrack: 'java',
+  showPracticeSol: false
 };
 
 const contentEl = document.getElementById('appContent');
@@ -134,6 +147,7 @@ function navigate(next) {
   if (next.view === 'topic' || next.view === 'projects') {
     ui.animStep = 0;
     ui.animPlaying = true;
+    ui.showPracticeSol = false;
   }
   if (next.trackId) ui.expandedTrack = next.trackId;
   sidebarEl.classList.remove('open');
@@ -325,6 +339,26 @@ function renderHome() {
       <div class="pillar-mini"><strong>5. Conditions</strong><span>When to use vs avoid + alternatives</span></div>
     </div>
 
+    <div class="phase-progress-grid">
+      ${[
+        { num: 1, name: 'Phase 1 · Core & DSA', color: '#fb923c' },
+        { num: 2, name: 'Phase 2 · DB, Spring & REST', color: '#34d399' },
+        { num: 3, name: 'Phase 3 · Microservices & Kafka', color: '#a78bfa' },
+        { num: 4, name: 'Phase 4 · Docker, K8s, CI/CD & AWS', color: '#38bdf8' }
+      ].map(ph => {
+        const phTracks = ALL_TRACKS.filter(t => t.phaseNum === ph.num);
+        const total = phTracks.reduce((a, t) => a + t.topics.length, 0);
+        const done = phTracks.reduce((a, t) => a + countTrackDone(t), 0);
+        const pct = total ? Math.round((done / total) * 100) : 0;
+        return `
+          <div class="phase-prog-card" data-phase="${ph.num}">
+            <div class="phase-prog-top"><span>${done}/${total} topics</span><strong style="color:${ph.color}">${pct}%</strong></div>
+            <div class="phase-prog-title">${ph.name}</div>
+            <div class="progress-bar-track" style="height:5px"><div class="progress-bar-fill" style="width:${pct}%;background:${ph.color}"></div></div>
+          </div>`;
+      }).join('')}
+    </div>
+
     <div class="section-head">
       <div>
         <h2>Explore Technology Tracks</h2>
@@ -495,6 +529,14 @@ function renderTopicView() {
       </div>
       <button class="btn btn-secondary btn-sm" data-open-stage="${topic.projectLink.stage}">Open Stage ${topic.projectLink.stage} →</button>
     </div>
+
+    ${topic.practice ? `
+    <section class="practice-card">
+      <h3>🛠️ Real-Time Work Practice Lab</h3>
+      <p>${esc(topic.practice.task)}</p>
+      <button class="btn btn-secondary btn-sm" id="togglePracticeSolBtn">${ui.showPracticeSol ? 'Hide Solution Approach' : 'Reveal Solution Approach'}</button>
+      ${ui.showPracticeSol ? `<div class="practice-solution"><strong>✅ Reference Approach:</strong> ${esc(topic.practice.solution)}</div>` : ''}
+    </section>` : ''}
 
     <section class="quiz-card">
       <h3>🧠 Quick Understanding Check</h3>
@@ -706,6 +748,14 @@ function bindDynamicControls() {
         showToast('Topic mastered! Progress saved.');
       }
       saveState();
+      render();
+    };
+  }
+
+  const solBtn = document.getElementById('togglePracticeSolBtn');
+  if (solBtn) {
+    solBtn.onclick = () => {
+      ui.showPracticeSol = !ui.showPracticeSol;
       render();
     };
   }
