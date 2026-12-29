@@ -1,6 +1,7 @@
 import { CORE_TRACKS } from './data/tracks-core.js';
 import { BACKEND_TRACKS } from './data/tracks-backend.js';
 import { DEVOPS_TRACKS } from './data/tracks-devops.js';
+import { DB_FAMILY_TRACKS } from './data/tracks-db-family.js';
 import { PHASE1_EXTRA_TOPICS } from './data/tracks-phase1-extra.js';
 import { PHASE2_EXTRA_TOPICS } from './data/tracks-phase2-extra.js';
 import { PHASE34_EXTRA_TOPICS } from './data/tracks-phase34-extra.js';
@@ -10,6 +11,7 @@ import { DETAIL_P12_TOPICS } from './data/tracks-detail-p12.js';
 import { DETAIL_P34_TOPICS } from './data/tracks-detail-p34.js';
 import { W3_GFG_CORE_TOPICS } from './data/tracks-w3-gfg-core.js';
 import { W3_GFG_CLOUD_TOPICS } from './data/tracks-w3-gfg-cloud.js';
+import { DEEP_EXTRA_TOPICS } from './data/tracks-deep-extra.js';
 import { PROJECT_STAGES } from './data/projects.js';
 import { renderAnimationFrame } from './animations.js';
 import { icon, TRACK_ICON_MAP } from './icons.js';
@@ -28,7 +30,7 @@ function mergeTopics(base, ...sources) {
   return combined.sort((a, b) => (TIER_ORDER[a.level] ?? 9) - (TIER_ORDER[b.level] ?? 9));
 }
 
-const ALL_TRACKS = [...CORE_TRACKS, ...BACKEND_TRACKS, ...DEVOPS_TRACKS].map(track => ({
+const ALL_TRACKS = [...CORE_TRACKS, ...DB_FAMILY_TRACKS, ...BACKEND_TRACKS, ...DEVOPS_TRACKS].map(track => ({
   ...track,
   topics: mergeTopics(
     track.topics,
@@ -40,7 +42,8 @@ const ALL_TRACKS = [...CORE_TRACKS, ...BACKEND_TRACKS, ...DEVOPS_TRACKS].map(tra
     DETAIL_P12_TOPICS[track.id],
     DETAIL_P34_TOPICS[track.id],
     W3_GFG_CORE_TOPICS[track.id],
-    W3_GFG_CLOUD_TOPICS[track.id]
+    W3_GFG_CLOUD_TOPICS[track.id],
+    DEEP_EXTRA_TOPICS[track.id]
   )
 }));
 

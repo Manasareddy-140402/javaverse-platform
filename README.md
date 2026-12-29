@@ -2,23 +2,26 @@
 
 **Live Site (GitHub Pages):** https://manasareddy-140402.github.io/javaverse-platform/
 
-Learn **Core Java, DSA, Databases, Spring Boot, REST APIs, Microservices, Apache Kafka, Docker, Kubernetes, CI/CD & Jenkins, and AWS** from scratch — every track organized clearly from **Basic → Intermediate → Advanced** with step-by-step interactive SVG diagrams, the 5-Pillar method, practice labs, quizzes, and the **6-stage ShopStream project**.
+Learn **Core Java, DSA, SQL, PL/SQL, MongoDB, NoSQL & DynamoDB, Spring Boot, REST APIs, Microservices, Apache Kafka, Docker, Kubernetes, CI/CD & Jenkins, and AWS** from scratch — every track organized **Basic → Intermediate → Advanced** with step-by-step interactive SVG diagrams, the 5-Pillar method, practice labs, quizzes, and the **6-stage ShopStream project**.
 
-## End-to-End Curriculum — 11 Tracks · 148 Topics · 115 Practice Labs · 262 Animated Frames
+## End-to-End Curriculum — 14 Tracks · 180 Topics · 147 Practice Labs · 297 Animated Frames
 
 | Phase | Track | Basic | Intermediate | Advanced | Total |
 | --- | --- | :---: | :---: | :---: | :---: |
 | Phase 1 · Foundation | Core Java | 11 | 8 | 3 | 22 |
 | Phase 1 · Foundation | DSA | 6 | 8 | 4 | 18 |
-| Phase 2 · Data & Backend | Databases & SQL | 7 | 5 | 3 | 15 |
-| Phase 2 · Data & Backend | Spring Boot | 4 | 8 | 2 | 14 |
-| Phase 2 · Data & Backend | REST API Design | 4 | 7 | 2 | 13 |
-| Phase 3 · Distributed | Microservices | 2 | 7 | 4 | 13 |
-| Phase 3 · Distributed | Apache Kafka | 3 | 3 | 4 | 10 |
-| Phase 4 · Cloud & Delivery | Docker | 6 | 2 | 2 | 10 |
-| Phase 4 · Cloud & Delivery | Kubernetes | 3 | 5 | 3 | 11 |
-| Phase 4 · Cloud & Delivery | CI/CD & Jenkins | 3 | 5 | 3 | 11 |
-| Phase 4 · Cloud & Delivery | AWS Cloud | 3 | 5 | 3 | 11 |
+| Phase 2 · Data & Backend | Databases & SQL | 9 | 6 | 3 | 18 |
+| Phase 2 · Data & Backend | PL/SQL | 2 | 2 | 1 | 5 |
+| Phase 2 · Data & Backend | MongoDB | 2 | 2 | 2 | 6 |
+| Phase 2 · Data & Backend | NoSQL & DynamoDB | 2 | 2 | 2 | 6 |
+| Phase 2 · Data & Backend | Spring Boot | 4 | 9 | 3 | 16 |
+| Phase 2 · Data & Backend | REST API Design | 4 | 8 | 2 | 14 |
+| Phase 3 · Distributed | Microservices | 2 | 7 | 5 | 14 |
+| Phase 3 · Distributed | Apache Kafka | 4 | 4 | 4 | 12 |
+| Phase 4 · Cloud & Delivery | Docker | 6 | 3 | 2 | 11 |
+| Phase 4 · Cloud & Delivery | Kubernetes | 3 | 6 | 3 | 12 |
+| Phase 4 · Cloud & Delivery | CI/CD & Jenkins | 4 | 6 | 3 | 13 |
+| Phase 4 · Cloud & Delivery | AWS Cloud | 4 | 6 | 3 | 13 |
 
 ## Quick Start Locally (Zero Dependencies)
 
