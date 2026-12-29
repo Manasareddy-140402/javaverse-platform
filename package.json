@@ -1,0 +1,11 @@
+{
+  "name": "javaverse-learning-platform",
+  "version": "1.0.0",
+  "description": "Interactive animated learning platform for Java, DSA, Databases, Spring Boot, REST APIs, Microservices, Kafka, Docker, Kubernetes, CI/CD, Jenkins, and AWS with a progressive project builder.",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
