@@ -727,6 +727,70 @@ function renderConversion(anim, stepIdx) {
     </svg>`;
 }
 
+// Scene: Animated Pitfall (Avoid) vs Best Practice (Use When) split-screen contrast
+function renderContrastFlow(anim, stepIdx) {
+  const step = anim.steps[stepIdx] || anim.steps[0];
+  const avoidLines = wrapSvgText(step.avoidText || 'Using this blindly in the wrong scenario adds complexity.', 42, 2);
+  const bestLines = wrapSvgText(step.bestText || 'Choose this when your workload benefits directly from it.', 42, 2);
+  const altLine = truncLine(step.altText || 'Use the simpler built-in alternative when scale does not justify it.', 66);
+  const width = 860;
+  const height = 272;
+
+  return `
+    <svg class="anim-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(anim.title)}">
+      <defs>
+        <marker id="arrBest" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 8 5 L 0 9 z" fill="${C.pos}" />
+        </marker>
+      </defs>
+
+      <!-- Left: Pitfall / Blocked Flow -->
+      <rect x="28" y="20" width="388" height="190" rx="14" fill="${C.negBg}" stroke="${C.neg}" stroke-width="1.2" />
+      <text x="50" y="46" fill="${C.neg}" font-family="${C.fontMono}" font-size="10" font-weight="500">AVOID · COMMON PITFALL</text>
+
+      <!-- Animated blocked path -->
+      <rect x="52" y="72" width="84" height="44" rx="8" fill="${C.bgDeep}" stroke="${C.line}" />
+      <text x="94" y="98" text-anchor="middle" fill="${C.sub}" font-family="${C.fontMono}" font-size="10.5">${esc(truncLine(step.leftFrom || 'Request', 10))}</text>
+      <path id="blockedPath" d="M 138 94 L 222 94" stroke="${C.neg}" stroke-width="1.8" stroke-dasharray="5 5" opacity="0.85" />
+      <circle r="4.5" fill="${C.neg}">
+        <animateMotion dur="1.8s" repeatCount="indefinite" path="M 140 94 L 214 94" />
+      </circle>
+      <!-- Pulsing X barrier -->
+      <circle cx="238" cy="94" r="18" fill="none" stroke="${C.neg}" stroke-width="1.3" class="anim-pulse" />
+      <circle cx="238" cy="94" r="14" fill="${C.bgDeep}" stroke="${C.neg}" stroke-width="1.5" />
+      <path d="M 232 88 L 244 100 M 244 88 L 232 100" stroke="${C.neg}" stroke-width="2" stroke-linecap="round" />
+
+      <rect x="278" y="72" width="112" height="44" rx="8" fill="${C.bgDeep}" stroke="${C.neg}" stroke-dasharray="4 4" opacity="0.7" />
+      <text x="334" y="98" text-anchor="middle" fill="${C.neg}" font-family="${C.fontMono}" font-size="10.5">${esc(truncLine(step.leftEnd || 'Friction / Bug', 13))}</text>
+
+      ${avoidLines.map((ln, i) => `<text x="50" y="${152 + i * 18}" fill="${C.text}" font-size="12">${esc(ln)}</text>`).join('')}
+
+      <!-- Right: Best Practice / Smooth Flow -->
+      <rect x="444" y="20" width="388" height="190" rx="14" fill="${C.posBg}" stroke="${C.pos}" stroke-width="1.3" />
+      <text x="466" y="46" fill="${C.pos}" font-family="${C.fontMono}" font-size="10" font-weight="500">USE WHEN · BEST PRACTICE</text>
+
+      <!-- Animated smooth path -->
+      <rect x="468" y="72" width="84" height="44" rx="8" fill="${C.bgDeep}" stroke="${C.pos}" stroke-width="1" />
+      <text x="510" y="98" text-anchor="middle" fill="${C.text}" font-family="${C.fontMono}" font-size="10.5">${esc(truncLine(step.rightFrom || 'Input', 10))}</text>
+      <path id="smoothPath" d="M 554 94 L 690 94" fill="none" stroke="${C.pos}" stroke-width="2" class="anim-flow-dash" marker-end="url(#arrBest)" />
+      <circle r="4.5" fill="${C.pos}">
+        <animateMotion dur="2s" repeatCount="indefinite"><mpath href="#smoothPath" /></animateMotion>
+      </circle>
+      <!-- Check node -->
+      <circle cx="718" cy="94" r="18" fill="none" stroke="${C.pos}" stroke-width="1.2" class="anim-pulse" />
+      <rect x="698" y="72" width="110" height="44" rx="8" fill="${C.bgActive}" stroke="${C.pos}" stroke-width="1.4" />
+      <text x="753" y="98" text-anchor="middle" fill="${C.pos}" font-family="${C.fontMono}" font-size="10.5" font-weight="500">${esc(truncLine(step.rightEnd || 'Clean Result', 13))}</text>
+
+      ${bestLines.map((ln, i) => `<text x="466" y="${152 + i * 18}" fill="${C.text}" font-size="12">${esc(ln)}</text>`).join('')}
+
+      <!-- Bottom alternative strip -->
+      <rect x="28" y="224" width="804" height="32" rx="16" fill="${C.bgNode}" stroke="${C.line}" />
+      <circle cx="52" cy="240" r="4" fill="${C.accent}" class="anim-pulse" />
+      <text x="68" y="244" fill="${C.accent}" font-family="${C.fontMono}" font-size="9.5" font-weight="500">ALTERNATIVE</text>
+      <text x="152" y="244" fill="${C.sub}" font-size="11.5">${esc(altLine)}</text>
+    </svg>`;
+}
+
 export function renderAnimationFrame(anim, stepIdx = 0) {
   if (!anim || !anim.steps || anim.steps.length === 0) return '';
   const safeIdx = Math.max(0, Math.min(stepIdx, anim.steps.length - 1));
@@ -735,6 +799,7 @@ export function renderAnimationFrame(anim, stepIdx = 0) {
     case 'analogy-map': return renderAnalogyMap(anim, safeIdx);
     case 'code-anatomy': return renderCodeAnatomy(anim, safeIdx);
     case 'conversion': return renderConversion(anim, safeIdx);
+    case 'contrast-flow': return renderContrastFlow(anim, safeIdx);
     case 'pipeline': return renderPipeline(anim, safeIdx);
     case 'hub': return renderHub(anim, safeIdx);
     case 'buckets': return renderBuckets(anim, safeIdx);

@@ -633,6 +633,11 @@ a:hover { text-decoration-color: var(--accent); }
 .voice-select { max-width: 152px; }
 .btn-audio-on { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); }
 .btn-audio-on:hover { background: rgba(224, 130, 68, 0.2); }
+.btn-audio-on.is-speaking { box-shadow: 0 0 0 2px rgba(224, 130, 68, 0.28); animation: speakPulse 1.6s ease-in-out infinite; }
+@keyframes speakPulse {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(224, 130, 68, 0.22); }
+  50% { box-shadow: 0 0 0 4px rgba(224, 130, 68, 0.14); }
+}
 .panel-head-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .panel-head-row h3 { margin: 0; }
 

@@ -534,6 +534,14 @@ function shortMetaphorLabel(analogy, fallback = 'Real-world model') {
   return label.length >= 3 ? label : fallback;
 }
 
+function stripMd(s) {
+  return String(s ?? '')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function buildAnalogyMapStep(topic, track, analogy, analysis) {
   const glyphs = TRACK_GLYPHS[track.id] || TRACK_GLYPHS.java;
   const leftLabel = shortMetaphorLabel(analogy, 'Real-world model');
@@ -550,8 +558,8 @@ function buildAnalogyMapStep(topic, track, analogy, analysis) {
     rightTitle: shortIdent(rightLabel, 22),
     bridgeLabel: 'becomes',
     pairs: analysis.pairs.slice(0, 3),
-    caption: `Visual metaphor: ${leftLabel} on the left maps directly to ${rightLabel} on the right.`,
-    audio: `Picture this visually. On the left, imagine ${leftLabel.toLowerCase()}. Follow the glowing dots across to the right: that becomes ${rightLabel}. ${p0 ? `${p0.life} becomes ${p0.tech}. ` : ''}${p1 ? `${p1.life} becomes ${p1.tech}. ` : ''}${p2 ? `And ${p2.life} maps to ${p2.tech}.` : ''}`
+    caption: `Visual metaphor: ${leftLabel} maps directly to ${rightLabel}. Notice how the blueprint stays separate from the live runtime instance.`,
+    audio: `Now picture how this feels in real life. On the left is ${leftLabel.toLowerCase()}. Follow the glowing dots moving across to the right. Each piece maps straight into your code. ${p0 ? `First, ${p0.life.toLowerCase()} becomes ${p0.tech}. ` : ''}${p1 ? `Second, ${p1.life.toLowerCase()} becomes ${p1.tech}. ` : ''}${p2 ? `And finally, ${p2.life.toLowerCase()} maps to ${p2.tech}. ` : ''}Holding that picture in mind makes every line of code click instantly.`
   };
 }
 
@@ -560,6 +568,7 @@ function buildCodeAnatomyStep(topic, track, analysis) {
   const firstRole = analysis.roles[0];
   const secondRole = analysis.roles[1];
   const thirdRole = analysis.roles[2];
+  const fourthRole = analysis.roles[3];
   return {
     mode: 'code-anatomy',
     scene: 'Code→Obj',
@@ -569,8 +578,8 @@ function buildCodeAnatomyStep(topic, track, analysis) {
     lines: analysis.display,
     highlightLines: analysis.hi,
     roles: analysis.roles,
-    caption: `Watch the scanner highlight ${analysis.file} on the left and light up ${secondRole.value} live in memory on the right.`,
-    audio: `Watch the amber scanner sweep down ${analysis.file}. That highlighted line defines ${firstRole.value}. Follow the glowing orb shooting across to the right — it builds ${secondRole.value} live in memory to run ${thirdRole.value}.`
+    caption: `Code to memory: the amber scanner highlights ${firstRole.value} in ${analysis.file}, which creates ${secondRole.value} live on the right to run ${thirdRole.value}.`,
+    audio: `Look closely at the actual code in ${analysis.file}. Watch the amber scanner move down the lines. The highlighted part is your ${firstRole.label.toLowerCase()}: ${firstRole.value}. Now follow the glowing orb shooting across to the right side. At runtime, that turns into ${secondRole.value} living in memory. When called, it executes ${thirdRole.value}, producing ${fourthRole ? fourthRole.value : 'the updated state'}. That separation between what you write and what lives at runtime is the real secret to reading this code cleanly.`
   };
 }
 
@@ -580,6 +589,7 @@ function buildConversionStep(topic, track, analysis) {
   const outLines = topic.pillars?.how?.output
     ? topic.pillars.how.output.split('\n').filter(Boolean).slice(0, 3)
     : analysis.roles.slice(1, 4).map(r => `${r.value}`);
+  const whyDeep = stripMd(topic.pillars?.why || '').replace(/\.$/, '');
   return {
     mode: 'conversion',
     scene: 'Engine',
@@ -606,14 +616,34 @@ function buildConversionStep(topic, track, analysis) {
       sub: meta.resultSub,
       items: outLines
     },
-    caption: `Conveyor run: ${analysis.file} enters ${meta.engine}, gets processed, and outputs ${outLines[0] || meta.resultTitle}.`,
-    audio: `Now follow the moving packet on the conveyor belt. It leaves ${analysis.file} on the left, spins through the ${meta.engine} gears in the middle, and pops out on the right as ${meta.resultTitle} — showing ${outLines[0] || 'live runtime output'}.`
+    caption: `Inside the engine: ${analysis.file} rolls into ${meta.engine}, gets validated and transformed, and outputs ${outLines[0] || meta.resultTitle}.`,
+    audio: `Now watch what happens under the hood when you actually run this. Follow the glowing packet on the conveyor belt. It starts as your plain text file, ${analysis.file}. Then it rolls straight into the rotating gears of ${meta.engine}. That engine ${meta.arrow1} your instructions, checks the rules, and transforms them into ${meta.resultTitle} on the right. Here, the live output is ${outLines[0] || 'your verified runtime result'}. ${whyDeep ? `Why did engineers build this step? Because ${whyDeep.charAt(0).toLowerCase()}${whyDeep.slice(1)}.` : ''}`
+  };
+}
+
+function buildContrastStep(topic, track) {
+  const avoidRaw = stripMd(topic.deepGuide?.mistakes?.[0] || topic.pillars?.conditions?.avoidWhen?.[0] || 'Using this pattern blindly when a simpler option fits better.');
+  const bestRaw = stripMd(topic.pillars?.conditions?.useWhen?.[0] || 'When this matches your real workload and keeps code easier to change.');
+  const altRaw = stripMd(topic.pillars?.conditions?.alternatives || 'Choose the simplest built-in tool first until scale demands more.');
+  return {
+    mode: 'contrast-flow',
+    scene: 'Pitfall',
+    leftFrom: 'Request',
+    leftEnd: 'Breaks / Slow',
+    rightFrom: 'Input',
+    rightEnd: 'Clean & Fast',
+    avoidText: avoidRaw,
+    bestText: bestRaw,
+    altText: altRaw,
+    caption: `Avoid vs Best Practice: see why the wrong pattern blocks on the left while the right approach flows cleanly on the right.`,
+    audio: `Before you use this in a real project, compare the two sides on screen. On the left in red is the common pitfall to avoid. ${avoidRaw.replace(/\.$/, '')}. That is why the red dot gets blocked before reaching the end. Now look at the right in green. Use this approach when ${bestRaw.charAt(0).toLowerCase()}${bestRaw.slice(1).replace(/\.$/, '')}. When it fits, the green packet flows straight through without friction. And if you need an alternative, consider this: ${altRaw.replace(/\.$/, '')}.`
   };
 }
 
 function buildTakeawayStep(topic, track) {
   const stage = topic.projectLink?.stage || 1;
-  const useWhen = topic.pillars?.conditions?.useWhen?.[0] || 'Your system needs this capability cleanly.';
+  const useWhen = stripMd(topic.pillars?.conditions?.useWhen?.[0] || 'Your system needs this capability cleanly.');
+  const projText = stripMd(topic.projectLink?.text || 'Applied inside the production codebase.');
   return {
     mode: 'pipeline',
     scene: 'Trace',
@@ -625,8 +655,8 @@ function buildTakeawayStep(topic, track) {
     ],
     activeIndex: 3,
     packet: { from: 0, to: 3, label: 'Ship it' },
-    caption: `In action: ${useWhen} Used directly inside ShopStream Stage ${stage}.`,
-    audio: `Zoom out and watch the whole flow light up into ShopStream Stage ${stage}. ${buildTakeaway(topic).trim()}`
+    caption: `Real project trace: ${useWhen} Practiced inside ShopStream Stage ${stage}.`,
+    audio: `Let us zoom out and watch everything connect end to end. Your visual design becomes clean code, runs inside the engine, and powers ShopStream Stage ${stage}. Specifically, ${projText.replace(/\.$/, '')}. ${buildTakeaway(topic).trim()}`
   };
 }
 
@@ -647,34 +677,41 @@ function buildEnrichedAnimation(topic, track, analogy) {
   }
 
   const analysis = analyzeCode(topic, track);
+  const whyShort = stripMd(topic.pillars?.why || '').replace(/\.$/, '');
   const origSteps = anim.steps.map((st, idx) => {
-    const cleanCap = (st.caption || '').replace(/^Step\s+\d+\s*[—–-]\s*/i, '').trim();
+    const cleanCap = stripMd((st.caption || '').replace(/^Step\s+\d+\s*[—–-]\s*/i, ''));
+    const deeperIntro = idx === 0
+      ? `Watch what is happening visually on screen. ${cleanCap}${whyShort ? ` This matters because ${whyShort.charAt(0).toLowerCase()}${whyShort.slice(1)}.` : ''}`
+      : `Now follow the next stage in the diagram. ${cleanCap}`;
     return {
       ...st,
+      caption: cleanCap || st.caption,
       mode: st.mode || anim.mode,
       ...(anim.steps[0]?.nodes && !st.nodes ? { nodes: anim.steps[0].nodes } : {}),
       ...(anim.steps[0]?.center && !st.center ? { center: anim.steps[0].center } : {}),
       ...(anim.steps[0]?.satellites && !st.satellites ? { satellites: anim.steps[0].satellites } : {}),
       ...(anim.steps[0]?.leftTitle && !st.leftTitle ? { leftTitle: anim.steps[0].leftTitle, rightTitle: anim.steps[0].rightTitle, leftItems: anim.steps[0].leftItems, rightItems: anim.steps[0].rightItems } : {}),
       scene: idx === 0 ? 'Visual' : 'Trace',
-      audio: st.audio || `Watch what happens on screen. ${cleanCap}`
+      audio: st.audio || deeperIntro
     };
   });
 
-  // Lead with the visual diagram first — NEVER read the textbook definition inside the video player!
+  // 6-scene deep animated explainer — ZERO definition repetition inside video narration!
   const steps = [
     origSteps[0],
     buildAnalogyMapStep(topic, track, analogy, analysis),
     buildCodeAnatomyStep(topic, track, analysis),
-    buildConversionStep(topic, track, analysis)
+    buildConversionStep(topic, track, analysis),
+    buildContrastStep(topic, track)
   ];
 
   if (origSteps.length > 1) {
     const extra = origSteps[1];
+    const stage = topic.projectLink?.stage || 1;
     steps.push({
       ...extra,
       scene: 'Trace',
-      audio: `${extra.audio} ${buildTakeaway(topic).trim()}`.trim()
+      audio: `${extra.audio} In our ShopStream project, you apply this directly in Stage ${stage}. ${buildTakeaway(topic).trim()}`.trim()
     });
   } else {
     steps.push(buildTakeawayStep(topic, track));

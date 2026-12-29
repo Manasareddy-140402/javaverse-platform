@@ -27,7 +27,8 @@ import {
   setSelectedVoiceName,
   speakText,
   stopSpeaking,
-  onVoicesChanged
+  onVoicesChanged,
+  onSpeakingStateChange
 } from './voice.js';
 
 const TIER_ORDER = { Beginner: 0, Intermediate: 1, Advanced: 2 };
@@ -222,7 +223,7 @@ function speakCurrentStep({ autoAdvance = false } = {}) {
         ui.animStep = (ui.animStep + 1) % anim.steps.length;
         updateAnimStageDom();
         speakCurrentStep({ autoAdvance: true });
-      }, 650);
+      }, 950);
     }
   });
 }
@@ -236,7 +237,7 @@ function startAnimLoop({ speakNow = false } = {}) {
     return;
   }
   if (anim.steps.length <= 1 || !ui.animPlaying) return;
-  const delay = Math.round(3200 / ui.animSpeed);
+  const delay = Math.round(5500 / ui.animSpeed);
   ui.animTimer = setInterval(() => {
     ui.animStep = (ui.animStep + 1) % anim.steps.length;
     updateAnimStageDom();
@@ -1166,11 +1167,16 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') searchModalEl.hidden = true;
 });
 
+onSpeakingStateChange((speaking) => {
+  const audioBtn = document.getElementById('animAudioBtn');
+  if (audioBtn) audioBtn.classList.toggle('is-speaking', speaking);
+});
+
 onVoicesChanged(() => {
   const voiceSel = document.getElementById('animVoiceSel');
   if (!voiceSel) return;
   const voices = getEnglishVoices();
-  const sel = getSelectedVoiceName();
+  const sel = getSelectedVoiceName() || voices[0]?.name || '';
   if (!voices.length) return;
   voiceSel.innerHTML = voices.map(v => `<option value="${esc(v.name)}" ${v.name === sel ? 'selected' : ''}>${esc(v.name.replace(/Microsoft |Google /i, '').slice(0, 22))}</option>`).join('');
 });
