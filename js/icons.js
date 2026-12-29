@@ -33,6 +33,8 @@ const ICON_PATHS = {
   arrowRight: '<path d="M5 12h14m-5-5 5 5-5 5"/>',
   arrowLeft: '<path d="M19 12H5m5 5-5-5 5-5"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  volumeOn: '<path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.8 5.2a9 9 0 0 1 0 13.6"/>',
+  volumeOff: '<path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m22 9-6 6M16 9l6 6"/>',
   x: '<path d="m6 6 12 12M18 6 6 18"/>'
 };
 

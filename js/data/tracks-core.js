@@ -108,10 +108,19 @@ export const CORE_TRACKS = [
       },
       {
         id: 'java-oop',
-        title: 'OOP Pillars & SOLID Design',
+        title: 'OOP Overview: How All 4 Pillars Work Together',
         level: 'Beginner',
         duration: '15 min',
-        summary: 'See Encapsulation, Abstraction, Inheritance, and Polymorphism collaborate so large codebases stay easy to extend without breaking existing code.',
+        summary: 'Big-picture view of Encapsulation, Abstraction, Inheritance, and Polymorphism together. Each pillar also has its own dedicated animated deep-dive lesson right below in Basic.',
+        deepGuide: {
+          steps: [
+            'Open **OOP 1 · Encapsulation** for private state, validation gates, and immutable defensive copies.',
+            'Open **OOP 2 · Inheritance** for extends, method overriding, super constructors, and when to prefer composition.',
+            'Open **OOP 3 · Polymorphism** for compile-time overloading vs runtime dynamic dispatch.',
+            'Open **OOP 4 · Abstraction** for hiding S3/DB/HTTP complexity behind minimal testable contracts.',
+            'Then continue to Intermediate for **All 5 SOLID Principles** with bad vs good Java examples.'
+          ]
+        },
         animation: {
           mode: 'hub',
           title: 'Polymorphism: Checkout Service Calling Any Payment Method',

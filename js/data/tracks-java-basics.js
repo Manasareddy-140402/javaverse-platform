@@ -622,22 +622,33 @@ Equals safely: true`
     summary: 'Protect object state by making fields `private` and exposing validated behavior methods (like `withdraw()`), not blind public setters.',
     animation: {
       mode: 'pipeline',
-      title: 'Encapsulation Gate Protecting Account Balance Invariant',
+      title: 'Encapsulation: Protecting Private Balance Behind Validation',
       steps: [
         {
           nodes: [
             { id: 'c', label: 'Caller', sub: 'withdraw(500)' },
-            { id: 'g', label: 'Validation Gate', sub: 'balance >= amount?' },
-            { id: 'f', label: 'private balance', sub: 'Never Negative!' }
+            { id: 'g', label: 'Validation Gate', sub: 'balance >= amount' },
+            { id: 'f', label: 'private balance', sub: 'Protected State' },
+            { id: 'r', label: 'Result', sub: 'Updated or Error' }
           ],
+          activeIndex: 0,
+          packet: { from: 0, to: 1, label: 'Call Method' },
+          caption: 'Step 1 — In Encapsulation, callers never touch the balance field directly. Every change enters through a public method like withdraw.'
+        },
+        {
           activeIndex: 1,
-          packet: { from: 0, to: 1, label: 'Check Rule' },
-          caption: 'Step 1 — Instead of allowing `account.balance = -999`, every state change passes through a method enforcing business invariants.'
+          packet: { from: 0, to: 1, label: 'amount = -50?' },
+          caption: 'Step 2 — First the validation gate checks business rules: negative amounts or withdrawals larger than the current balance are blocked immediately.'
         },
         {
           activeIndex: 2,
-          packet: { from: 1, to: 2, label: 'Safe Update' },
-          caption: 'Step 2 — Only valid operations update the hidden `private` field.'
+          packet: { from: 1, to: 2, label: 'Safe Write' },
+          caption: 'Step 3 — Only valid requests are allowed to update the hidden private field, keeping the account invariant intact forever.'
+        },
+        {
+          activeIndex: 3,
+          packet: { from: 2, to: 3, label: 'List.copyOf()' },
+          caption: 'Step 4 — On reads, return immutable copies for collections so outside code cannot bypass your rules and mutate internal state silently.'
         }
       ]
     },
@@ -709,7 +720,7 @@ Equals safely: true`
     summary: 'Understand IS-A reuse (`extends`), calling parent constructors with `super()`, overriding behavior with `@Override`, and why **composition** often beats deep inheritance.',
     animation: {
       mode: 'hub',
-      title: 'Subclasses Extending Shared Base Class',
+      title: 'Inheritance: Subclasses Extending Shared Product Base Class',
       steps: [
         {
           center: { label: 'Product', sub: 'sku, priceCents' },
@@ -717,11 +728,25 @@ Equals safely: true`
             { label: 'PhysicalProduct', sub: '+ weightKg' },
             { label: 'DigitalProduct', sub: '+ downloadUrl' },
             { label: 'Subscription', sub: '+ billingCycle' },
-            { label: 'super(...)', sub: 'Calls Parent Ctor' }
+            { label: 'super(sku)', sub: 'Parent Constructor' }
           ],
-          active: [0, 1, 2],
-          packetLabel: 'IS-A Reuse',
-          caption: 'Step 1 — Shared fields stay once in `Product`; subclasses add specialized fields and override methods like `shippingFee()`.'
+          active: [0],
+          caption: 'Step 1 — Inheritance starts with a shared base class called Product holding common fields like SKU and price so you never duplicate them.'
+        },
+        {
+          active: [0, 1],
+          packetLabel: 'extends Product',
+          caption: 'Step 2 — PhysicalProduct uses extends Product to inherit SKU and price while adding its own specialized field, weight in kilograms.'
+        },
+        {
+          active: [0, 2],
+          packetLabel: '@Override shipping = 0',
+          caption: 'Step 3 — DigitalProduct overrides shippingCents to return zero because downloadable items need no delivery box.'
+        },
+        {
+          active: [0, 3, 4],
+          packetLabel: 'super() First Line',
+          caption: 'Step 4 — Every subclass constructor calls super first so the parent object initializes cleanly before subclass fields run.'
         }
       ]
     },
@@ -788,18 +813,33 @@ class DigitalProduct extends BaseProduct {
     summary: 'Clearly separate Method Overloading (compile-time) from Method Overriding (runtime dynamic dispatch) — the core mechanism behind Spring plugins and clean extensibility.',
     animation: {
       mode: 'pipeline',
-      title: 'Runtime Dynamic Dispatch (Reference Type vs Actual Object)',
+      title: 'Polymorphism: Runtime Dynamic Dispatch Step by Step',
       steps: [
         {
           nodes: [
-            { id: 'r', label: 'PaymentGateway p', sub: 'Interface Ref' },
-            { id: 'o', label: 'new UpiPayment()', sub: 'Actual Heap Obj' },
-            { id: 'd', label: 'JVM vtable Lookup', sub: 'At Runtime' },
-            { id: 'x', label: 'UpiPayment.pay()', sub: 'Executes!' }
+            { id: 'r', label: 'Channel ref', sub: 'Interface Type' },
+            { id: 'o', label: 'Heap Object', sub: 'Email / Sms / Push' },
+            { id: 'd', label: 'JVM Dispatch', sub: 'Checks Real Class' },
+            { id: 'x', label: 'notifyUser()', sub: 'Runs Override' }
           ],
+          activeIndex: 0,
+          packet: { from: 0, to: 1, label: 'Channel c' },
+          caption: 'Step 1 — Your loop declares one general reference typed as Channel, completely unaware of which concrete class will arrive.'
+        },
+        {
+          activeIndex: 1,
+          packet: { from: 0, to: 1, label: 'new Email()' },
+          caption: 'Step 2 — On the first pass, the reference points to an Email object on the Heap, so Email sends the notification.'
+        },
+        {
           activeIndex: 2,
-          packet: { from: 0, to: 3, label: 'Dynamic Dispatch' },
-          caption: 'Step 1 — Even though variable `p` is typed as `PaymentGateway`, the JVM executes the method of the **actual runtime object** (`UpiPayment`)!'
+          packet: { from: 1, to: 2, label: 'new Sms()' },
+          caption: 'Step 3 — On the next pass, the exact same line points to an Sms object. The JVM looks up the real class dynamically at runtime.'
+        },
+        {
+          activeIndex: 3,
+          packet: { from: 2, to: 3, label: 'Add Push Easily' },
+          caption: 'Step 4 — Adding PushNotification tomorrow requires zero changes to the calling loop. That is the real power of Polymorphism.'
         }
       ]
     },
@@ -871,17 +911,33 @@ SMS: Order shipped`
     summary: 'See how Abstraction differs from Encapsulation — hiding *how* something works (HTTP retries, SQL drivers, TLS) behind a crisp, minimal API.',
     animation: {
       mode: 'pipeline',
-      title: 'Clean Abstraction Boundary Hiding Messy Details',
+      title: 'Abstraction: Simple Contract Hiding Complex Internals',
       steps: [
         {
           nodes: [
-            { id: 'u', label: 'OrderService', sub: 'Calls save(order)' },
-            { id: 'i', label: 'OrderRepository', sub: 'Clean Contract' },
-            { id: 'h', label: 'Hidden Internals', sub: 'Pool + SQL + Retry' }
+            { id: 'u', label: 'OrderService', sub: 'Calls store()' },
+            { id: 'i', label: 'InvoiceStorage', sub: 'Minimal Interface' },
+            { id: 's', label: 'S3Storage', sub: 'IAM + TLS + Retry' },
+            { id: 't', label: 'MemoryStorage', sub: 'Fast Unit Test' }
           ],
+          activeIndex: 0,
+          packet: { from: 0, to: 1, label: 'store(id, pdf)' },
+          caption: 'Step 1 — OrderService only needs to store an invoice PDF. It calls one simple method on the InvoiceStorage interface.'
+        },
+        {
           activeIndex: 1,
-          packet: { from: 0, to: 1, label: 'Simple Surface' },
-          caption: 'Step 1 — Callers depend on a simple `save(order)` contract; connection pools, JDBC drivers, and SQL stay neatly hidden behind it.'
+          packet: { from: 0, to: 1, label: 'WHAT, Not HOW' },
+          caption: 'Step 2 — Abstraction exposes only what the caller needs, keeping the public contract tiny, clear, and easy to read.'
+        },
+        {
+          activeIndex: 2,
+          packet: { from: 1, to: 2, label: 'Production Impl' },
+          caption: 'Step 3 — In production, S3Storage hides bucket policies, IAM token rotation, TLS sockets, and retry backoff behind that one line.'
+        },
+        {
+          activeIndex: 3,
+          packet: { from: 1, to: 3, label: 'Test Impl (<1ms)' },
+          caption: 'Step 4 — In JUnit tests, swap in MemoryStorage instantly with zero AWS credentials or network latency.'
         }
       ]
     },

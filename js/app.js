@@ -17,6 +17,17 @@ import { JAVA_COMPLETE_INT_ADV } from './data/tracks-java-int-adv.js';
 import { PROJECT_STAGES } from './data/projects.js';
 import { renderAnimationFrame } from './animations.js';
 import { icon, TRACK_ICON_MAP } from './icons.js';
+import {
+  isSpeechSupported,
+  isAudioEnabled,
+  setAudioEnabled,
+  getEnglishVoices,
+  getSelectedVoiceName,
+  setSelectedVoiceName,
+  speakText,
+  stopSpeaking,
+  onVoicesChanged
+} from './voice.js';
 
 const TIER_ORDER = { Beginner: 0, Intermediate: 1, Advanced: 2 };
 const TIER_META = [
@@ -171,9 +182,11 @@ function showToast(msg) {
 
 function stopAnim() {
   if (ui.animTimer) {
+    clearTimeout(ui.animTimer);
     clearInterval(ui.animTimer);
     ui.animTimer = null;
   }
+  stopSpeaking();
 }
 
 function getActiveAnimation() {
@@ -189,10 +202,34 @@ function getActiveAnimation() {
   return null;
 }
 
-function startAnimLoop() {
+function speakCurrentStep({ autoAdvance = false } = {}) {
+  const anim = getActiveAnimation();
+  if (!anim || !isAudioEnabled()) return false;
+  const caption = anim.steps[ui.animStep]?.caption || '';
+  return speakText(caption, {
+    rate: ui.animSpeed,
+    onEnd: () => {
+      if (!autoAdvance || !ui.animPlaying || !isAudioEnabled()) return;
+      if (anim.steps.length <= 1) return;
+      ui.animTimer = setTimeout(() => {
+        if (!ui.animPlaying) return;
+        ui.animStep = (ui.animStep + 1) % anim.steps.length;
+        updateAnimStageDom();
+        speakCurrentStep({ autoAdvance: true });
+      }, 650);
+    }
+  });
+}
+
+function startAnimLoop({ speakNow = false } = {}) {
   stopAnim();
   const anim = getActiveAnimation();
-  if (!anim || !anim.steps || anim.steps.length <= 1 || !ui.animPlaying) return;
+  if (!anim || !anim.steps) return;
+  if (ui.view !== 'home' && isAudioEnabled() && speakNow && ui.animPlaying) {
+    speakCurrentStep({ autoAdvance: true });
+    return;
+  }
+  if (anim.steps.length <= 1 || !ui.animPlaying) return;
   const delay = Math.round(3200 / ui.animSpeed);
   ui.animTimer = setInterval(() => {
     ui.animStep = (ui.animStep + 1) % anim.steps.length;
@@ -361,10 +398,24 @@ function renderAnimPlayerHtml(anim) {
         </div>
         <div class="anim-dots" id="animDots">${dots}</div>
         <div class="anim-ctrl-group">
+          ${isSpeechSupported() ? `
+            <button class="btn btn-sm ${isAudioEnabled() ? 'btn-audio-on' : 'btn-ghost'}" id="animAudioBtn" title="Toggle voice narration">
+              ${icon(isAudioEnabled() ? 'volumeOn' : 'volumeOff', 14)}${isAudioEnabled() ? 'Audio on' : 'Audio off'}
+            </button>
+            <select id="animVoiceSel" class="speed-select voice-select" aria-label="Narrator voice">
+              ${(() => {
+                const voices = getEnglishVoices();
+                const sel = getSelectedVoiceName();
+                if (!voices.length) return '<option value="">Default voice</option>';
+                return voices.map(v => `<option value="${esc(v.name)}" ${v.name === sel ? 'selected' : ''}>${esc(v.name.replace(/Microsoft |Google /i, '').slice(0, 22))}</option>`).join('');
+              })()}
+            </select>
+          ` : ''}
           <label for="animSpeedSel" style="font-size:12px;color:var(--text-muted)">Speed</label>
           <select id="animSpeedSel" class="speed-select">
             <option value="0.5" ${ui.animSpeed === 0.5 ? 'selected' : ''}>0.5×</option>
             <option value="1" ${ui.animSpeed === 1 ? 'selected' : ''}>1×</option>
+            <option value="1.5" ${ui.animSpeed === 1.5 ? 'selected' : ''}>1.5×</option>
             <option value="2" ${ui.animSpeed === 2 ? 'selected' : ''}>2×</option>
           </select>
         </div>
@@ -654,7 +705,10 @@ function renderTopicView() {
 
     ${topic.deepGuide ? `
     <section class="deep-guide-card">
-      <h3>Step-by-step explanation</h3>
+      <div class="panel-head-row">
+        <h3>Step-by-step explanation</h3>
+        ${isSpeechSupported() ? `<button class="btn btn-ghost btn-sm" id="speakGuideBtn">${icon('volumeOn', 14)}Listen</button>` : ''}
+      </div>
       <ol class="guide-steps">${topic.deepGuide.steps.map(s => `<li>${fmt(s)}</li>`).join('')}</ol>
       ${topic.deepGuide.table ? `
       <h4>Quick reference</h4>
@@ -859,6 +913,7 @@ function bindDynamicControls() {
       ui.animStep = (ui.animStep - 1 + anim.steps.length) % anim.steps.length;
       if (playBtn) playBtn.innerHTML = `${icon('play', 14)}Play`;
       updateAnimStageDom();
+      if (isAudioEnabled()) speakCurrentStep({ autoAdvance: false });
     };
     if (nextBtn) nextBtn.onclick = () => {
       ui.animPlaying = false;
@@ -866,22 +921,58 @@ function bindDynamicControls() {
       ui.animStep = (ui.animStep + 1) % anim.steps.length;
       if (playBtn) playBtn.innerHTML = `${icon('play', 14)}Play`;
       updateAnimStageDom();
+      if (isAudioEnabled()) speakCurrentStep({ autoAdvance: false });
     };
     if (resetBtn) resetBtn.onclick = () => {
       ui.animStep = 0;
       updateAnimStageDom();
+      if (isAudioEnabled()) speakCurrentStep({ autoAdvance: ui.animPlaying });
     };
     if (playBtn) playBtn.onclick = () => {
       ui.animPlaying = !ui.animPlaying;
       playBtn.innerHTML = `${icon(ui.animPlaying ? 'pause' : 'play', 14)}${ui.animPlaying ? 'Pause' : 'Play'}`;
-      if (ui.animPlaying) startAnimLoop();
+      if (ui.animPlaying) startAnimLoop({ speakNow: true });
       else stopAnim();
+    };
+    const audioBtn = document.getElementById('animAudioBtn');
+    if (audioBtn) audioBtn.onclick = () => {
+      const next = !isAudioEnabled();
+      setAudioEnabled(next);
+      audioBtn.classList.toggle('btn-audio-on', next);
+      audioBtn.classList.toggle('btn-ghost', !next);
+      audioBtn.innerHTML = `${icon(next ? 'volumeOn' : 'volumeOff', 14)}${next ? 'Audio on' : 'Audio off'}`;
+      if (next) {
+        showToast('Audio narration enabled');
+        ui.animPlaying = true;
+        if (playBtn) playBtn.innerHTML = `${icon('pause', 14)}Pause`;
+        startAnimLoop({ speakNow: true });
+      } else {
+        showToast('Audio narration muted');
+        if (ui.animPlaying) startAnimLoop({ speakNow: false });
+      }
+    };
+    const voiceSel = document.getElementById('animVoiceSel');
+    if (voiceSel) voiceSel.onchange = (e) => {
+      setSelectedVoiceName(e.target.value);
+      if (isAudioEnabled()) speakCurrentStep({ autoAdvance: ui.animPlaying });
     };
     if (speedSel) speedSel.onchange = (e) => {
       ui.animSpeed = Number(e.target.value) || 1;
-      if (ui.animPlaying) startAnimLoop();
+      if (ui.animPlaying) startAnimLoop({ speakNow: isAudioEnabled() });
     };
-    startAnimLoop();
+    startAnimLoop({ speakNow: false });
+  }
+
+  const speakGuideBtn = document.getElementById('speakGuideBtn');
+  if (speakGuideBtn && ui.topicId) {
+    speakGuideBtn.onclick = () => {
+      const topic = findTopic(ui.trackId, ui.topicId);
+      if (!topic?.deepGuide?.steps?.length) return;
+      stopAnim();
+      const fullScript = `${topic.title}. ${topic.deepGuide.steps.join('. ')}`;
+      speakText(fullScript, { rate: ui.animSpeed });
+      showToast('Reading step-by-step explanation');
+    };
   }
 
   const toggleBtn = document.getElementById('toggleCompleteBtn');
@@ -948,6 +1039,7 @@ document.addEventListener('click', (e) => {
     const playBtn = document.getElementById('animPlayBtn');
     if (playBtn) playBtn.innerHTML = `${icon('play', 14)}Play`;
     updateAnimStageDom();
+    if (isAudioEnabled()) speakCurrentStep({ autoAdvance: false });
     return;
   }
   const quizBtn = e.target.closest('[data-quiz-idx]');
@@ -1023,6 +1115,15 @@ searchModalEl.addEventListener('click', (e) => { if (e.target === searchModalEl)
 document.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); searchInputEl.focus(); }
   if (e.key === 'Escape') searchModalEl.hidden = true;
+});
+
+onVoicesChanged(() => {
+  const voiceSel = document.getElementById('animVoiceSel');
+  if (!voiceSel) return;
+  const voices = getEnglishVoices();
+  const sel = getSelectedVoiceName();
+  if (!voices.length) return;
+  voiceSel.innerHTML = voices.map(v => `<option value="${esc(v.name)}" ${v.name === sel ? 'selected' : ''}>${esc(v.name.replace(/Microsoft |Google /i, '').slice(0, 22))}</option>`).join('');
 });
 
 render();
