@@ -14,6 +14,7 @@ import { W3_GFG_CLOUD_TOPICS } from './data/tracks-w3-gfg-cloud.js';
 import { DEEP_EXTRA_TOPICS } from './data/tracks-deep-extra.js';
 import { JAVA_COMPLETE_BASICS } from './data/tracks-java-basics.js';
 import { JAVA_COMPLETE_INT_ADV } from './data/tracks-java-int-adv.js';
+import { enrichTopic } from './data/enrich-all.js';
 import { PROJECT_STAGES } from './data/projects.js';
 import { renderAnimationFrame } from './animations.js';
 import { icon, TRACK_ICON_MAP } from './icons.js';
@@ -59,7 +60,7 @@ const ALL_TRACKS = [...CORE_TRACKS, ...DB_FAMILY_TRACKS, ...BACKEND_TRACKS, ...D
     DEEP_EXTRA_TOPICS[track.id],
     track.id === 'java' ? JAVA_COMPLETE_BASICS : null,
     track.id === 'java' ? JAVA_COMPLETE_INT_ADV : null
-  )
+  ).map(tp => enrichTopic(tp, track))
 }));
 
 const ALL_TOPICS = ALL_TRACKS.flatMap(t =>
@@ -92,22 +93,26 @@ const HERO_PREVIEW_ANIM = {
       ],
       activeIndex: 0,
       packet: { from: 0, to: 1, label: 'Order DTO' },
-      caption: 'Core Java domain logic compiles to bytecode on JVM 21.'
+      caption: 'Core Java domain logic compiles to bytecode on JVM 21.',
+      audio: 'Welcome to ShopStream. Step 1: Core Java domain logic compiles to portable bytecode and runs efficiently on JVM 21 with Virtual Threads.'
     },
     {
       activeIndex: 1,
       packet: { from: 1, to: 2, label: 'OrderCreated' },
-      caption: 'Spring Boot persists the order atomically and emits an event.'
+      caption: 'Spring Boot persists the order atomically and emits an event.',
+      audio: 'Step 2: Spring Boot handles the REST request, persists the order atomically in the database, and publishes an OrderCreated event.'
     },
     {
       activeIndex: 2,
       packet: { from: 2, to: 3, label: 'Consumer lag 0' },
-      caption: 'Kafka fans out events to inventory, email, and analytics.'
+      caption: 'Kafka fans out events to inventory, email, and analytics.',
+      audio: 'Step 3: Apache Kafka reliably fans out that event in parallel to inventory, email, and analytics microservices.'
     },
     {
       activeIndex: 3,
       packet: { from: 3, to: 3, label: 'Rollout ready' },
-      caption: 'Jenkins builds and deploys containers onto EKS across AZs.'
+      caption: 'Jenkins builds and deploys containers onto EKS across AZs.',
+      audio: 'Step 4: Jenkins builds Docker containers and deploys them safely onto Kubernetes EKS clusters running across AWS Availability Zones.'
     }
   ]
 };
