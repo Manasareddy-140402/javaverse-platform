@@ -8,6 +8,8 @@ import { GAP1_TOPICS } from './data/tracks-tiers-gap1.js';
 import { GAP2_TOPICS } from './data/tracks-tiers-gap2.js';
 import { DETAIL_P12_TOPICS } from './data/tracks-detail-p12.js';
 import { DETAIL_P34_TOPICS } from './data/tracks-detail-p34.js';
+import { W3_GFG_CORE_TOPICS } from './data/tracks-w3-gfg-core.js';
+import { W3_GFG_CLOUD_TOPICS } from './data/tracks-w3-gfg-cloud.js';
 import { PROJECT_STAGES } from './data/projects.js';
 import { renderAnimationFrame } from './animations.js';
 import { icon, TRACK_ICON_MAP } from './icons.js';
@@ -36,7 +38,9 @@ const ALL_TRACKS = [...CORE_TRACKS, ...BACKEND_TRACKS, ...DEVOPS_TRACKS].map(tra
     GAP1_TOPICS[track.id],
     GAP2_TOPICS[track.id],
     DETAIL_P12_TOPICS[track.id],
-    DETAIL_P34_TOPICS[track.id]
+    DETAIL_P34_TOPICS[track.id],
+    W3_GFG_CORE_TOPICS[track.id],
+    W3_GFG_CLOUD_TOPICS[track.id]
   )
 }));
 
@@ -497,6 +501,7 @@ function renderTrackView() {
             <p>${esc(tp.summary)}</p>
           </div>
           <div class="topic-row-meta">
+            <span class="quiet-tag">${tp.animation.steps.length} ${tp.animation.steps.length === 1 ? 'step' : 'steps'}</span>
             <span class="quiet-tag ${isDone ? 'pos' : ''}">${displayTier(tp.level)}</span>
             <span>${esc(tp.duration)}</span>
           </div>
