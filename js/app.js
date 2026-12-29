@@ -6,6 +6,8 @@ import { PHASE2_EXTRA_TOPICS } from './data/tracks-phase2-extra.js';
 import { PHASE34_EXTRA_TOPICS } from './data/tracks-phase34-extra.js';
 import { GAP1_TOPICS } from './data/tracks-tiers-gap1.js';
 import { GAP2_TOPICS } from './data/tracks-tiers-gap2.js';
+import { DETAIL_P12_TOPICS } from './data/tracks-detail-p12.js';
+import { DETAIL_P34_TOPICS } from './data/tracks-detail-p34.js';
 import { PROJECT_STAGES } from './data/projects.js';
 import { renderAnimationFrame } from './animations.js';
 import { icon, TRACK_ICON_MAP } from './icons.js';
@@ -32,7 +34,9 @@ const ALL_TRACKS = [...CORE_TRACKS, ...BACKEND_TRACKS, ...DEVOPS_TRACKS].map(tra
     PHASE2_EXTRA_TOPICS[track.id],
     PHASE34_EXTRA_TOPICS[track.id],
     GAP1_TOPICS[track.id],
-    GAP2_TOPICS[track.id]
+    GAP2_TOPICS[track.id],
+    DETAIL_P12_TOPICS[track.id],
+    DETAIL_P34_TOPICS[track.id]
   )
 }));
 
