@@ -23,6 +23,7 @@ import {
   isAudioEnabled,
   setAudioEnabled,
   getEnglishVoices,
+  formatVoiceLabel,
   getSelectedVoiceName,
   setSelectedVoiceName,
   speakText,
@@ -427,9 +428,9 @@ function renderAnimPlayerHtml(anim) {
             <select id="animVoiceSel" class="speed-select voice-select" aria-label="Narrator voice">
               ${(() => {
                 const voices = getEnglishVoices();
-                const sel = getSelectedVoiceName();
-                if (!voices.length) return '<option value="">Default voice</option>';
-                return voices.map(v => `<option value="${esc(v.name)}" ${v.name === sel ? 'selected' : ''}>${esc(v.name.replace(/Microsoft |Google /i, '').slice(0, 22))}</option>`).join('');
+                const sel = voices.some(v => v.name === getSelectedVoiceName()) ? getSelectedVoiceName() : (voices[0]?.name || '');
+                if (!voices.length) return '<option value="">US / UK voice</option>';
+                return voices.map(v => `<option value="${esc(v.name)}" ${v.name === sel ? 'selected' : ''}>${esc(formatVoiceLabel(v))}</option>`).join('');
               })()}
             </select>
           ` : ''}
@@ -1176,9 +1177,9 @@ onVoicesChanged(() => {
   const voiceSel = document.getElementById('animVoiceSel');
   if (!voiceSel) return;
   const voices = getEnglishVoices();
-  const sel = getSelectedVoiceName() || voices[0]?.name || '';
+  const sel = voices.some(v => v.name === getSelectedVoiceName()) ? getSelectedVoiceName() : (voices[0]?.name || '');
   if (!voices.length) return;
-  voiceSel.innerHTML = voices.map(v => `<option value="${esc(v.name)}" ${v.name === sel ? 'selected' : ''}>${esc(v.name.replace(/Microsoft |Google /i, '').slice(0, 22))}</option>`).join('');
+  voiceSel.innerHTML = voices.map(v => `<option value="${esc(v.name)}" ${v.name === sel ? 'selected' : ''}>${esc(formatVoiceLabel(v))}</option>`).join('');
 });
 
 render();

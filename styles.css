@@ -630,7 +630,7 @@ a:hover { text-decoration-color: var(--accent); }
 .anim-dot-btn { width: 20px; height: 4px; border-radius: 2px; border: none; background: rgba(238, 240, 244, 0.14); cursor: pointer; padding: 0; transition: background 140ms var(--ease), width 180ms var(--ease); }
 .anim-dot-btn.active { background: var(--accent); width: 32px; }
 .speed-select { height: 32px; background: var(--bg-surface); color: var(--text-secondary); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 0 8px; font-size: 12px; font-family: var(--font-mono); cursor: pointer; }
-.voice-select { max-width: 152px; }
+.voice-select { max-width: 190px; }
 .btn-audio-on { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); }
 .btn-audio-on:hover { background: rgba(224, 130, 68, 0.2); }
 .btn-audio-on.is-speaking { box-shadow: 0 0 0 2px rgba(224, 130, 68, 0.28); animation: speakPulse 1.6s ease-in-out infinite; }

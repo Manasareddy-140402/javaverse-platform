@@ -60,33 +60,65 @@ function notifySpeaking(active) {
   }
 }
 
-// Score English voices so the smoothest, most human-sounding voice is always selected first
+const NOVELTY_VOICES = /Rishi|Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Deranged|Fred|Good News|Hysterical|Jester|Junior|Kathy|Organ|Pipe|Princess|Ralph|Superstar|Trinoids|Whisper|Wobble|Zarvox|Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley/i;
+const UK_FEMALE_RX = /female|kate|serena|martha|libby|sonia|hazel|susan|stephanie|maisie|amy|emma|libby|fiona|charlotte|olivia/i;
+const UK_MALE_RX = /\bmale\b|daniel|oliver|arthur|ryan|george|alfie|brian|thomas|harry|jack/i;
+
+function isUkFemale(v) {
+  return /^en[-_]GB/i.test(v.lang) && UK_FEMALE_RX.test(v.name || '') && !/\bmale\b/i.test((v.name || '').replace(/female/i, ''));
+}
+
+function isUkMale(v) {
+  return /^en[-_]GB/i.test(v.lang) && UK_MALE_RX.test(v.name || '') && !/female/i.test(v.name || '');
+}
+
+// Score English US & UK voices so the smoothest natural voices always appear first
 function scoreVoice(v) {
   const name = v.name || '';
   let s = 0;
   if (/natural|neural|online|premium|enhanced/i.test(name)) s += 100;
-  if (/Google US English/i.test(name)) s += 90;
-  if (/Google UK English (Female|Male)/i.test(name)) s += 82;
-  if (/Samantha|Ava|Zoe|Allison|Nicky|Noelle|Evan|Nathan/i.test(name)) s += 78;
-  if (/Microsoft (Aria|Jenny|Guy|Sonia|Libby|Ryan)/i.test(name)) s += 88;
-  if (/Daniel|Karen|Moira|Tessa|Serena|Oliver|Kate/i.test(name)) s += 68;
-  if (/^en-US/i.test(v.lang)) s += 12;
-  else if (/^en-GB/i.test(v.lang)) s += 10;
-  // Deprioritize robotic/novelty macOS compact voices unless user explicitly picks them
-  if (/Rishi|Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Deranged|Fred|Good News|Hysterical|Jester|Junior|Kathy|Organ|Pipe|Princess|Ralph|Superstar|Trinoids|Whisper|Wobble|Zarvox|Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley/i.test(name)) {
-    s -= 60;
-  }
+  if (/Google UK English Female/i.test(name)) s += 98;
+  if (/Google UK English Male/i.test(name)) s += 96;
+  if (/Google US English/i.test(name)) s += 94;
+  if (/Microsoft (Aria|Jenny|Guy|Sonia|Libby|Ryan)/i.test(name)) s += 90;
+  if (/Samantha|Ava|Zoe|Allison|Nicky|Noelle|Evan|Nathan/i.test(name)) s += 82;
+  if (/Kate|Serena|Daniel|Oliver|Arthur|Martha/i.test(name)) s += 80;
+  if (/^en[-_]GB/i.test(v.lang)) s += 14;
+  else if (/^en[-_]US/i.test(v.lang)) s += 12;
   return s;
 }
 
+export function formatVoiceLabel(v) {
+  if (!v) return 'Default voice';
+  const short = (v.name || '')
+    .replace(/^Google\s+/i, '')
+    .replace(/^Microsoft\s+/i, '')
+    .replace(/\s*\(Enhanced\)|\s*\(Premium\)|\s*Online \(Natural\)/gi, '')
+    .replace(/UK English\s*/i, '')
+    .replace(/US English\s*/i, 'US English')
+    .replace(/\s*-\s*English \(.*\)$/i, '')
+    .trim();
+  if (/^en[-_]GB/i.test(v.lang)) {
+    if (/^female$/i.test(short)) return 'UK · Female';
+    if (/^male$/i.test(short)) return 'UK · Male';
+    if (isUkFemale(v)) return `UK Female · ${short || 'Voice'}`.slice(0, 26);
+    if (isUkMale(v)) return `UK Male · ${short || 'Voice'}`.slice(0, 26);
+    return `UK · ${short || 'Voice'}`.slice(0, 26);
+  }
+  if (/^us english$/i.test(short)) return 'US · English';
+  return `US · ${short || 'Voice'}`.slice(0, 26);
+}
+
+// Strictly return ONLY English (UK Female & Male) and English (United States) voices
 export function getEnglishVoices() {
   if (!isSpeechSupported()) return [];
   const all = window.speechSynthesis.getVoices() || [];
   if (all.length) cachedVoices = all;
   const source = all.length ? all : cachedVoices;
-  const english = source.filter(v => /^en(-|_|$)/i.test(v.lang));
-  const pool = english.length ? english : source;
-  return [...pool].sort((a, b) => scoreVoice(b) - scoreVoice(a)).slice(0, 20);
+  const ukAndUs = source.filter(v => /^en[-_](US|GB)$/i.test(v.lang) && !NOVELTY_VOICES.test(v.name || ''));
+  const pool = ukAndUs.length ? ukAndUs : source.filter(v => /^en[-_](US|GB)/i.test(v.lang));
+  const fallback = pool.length ? pool : source.filter(v => /^en(-|_|$)/i.test(v.lang));
+  return [...fallback].sort((a, b) => scoreVoice(b) - scoreVoice(a)).slice(0, 18);
 }
 
 function pickBestVoice() {
@@ -95,6 +127,9 @@ function pickBestVoice() {
   if (prefs.voiceName) {
     const exact = list.find(v => v.name === prefs.voiceName);
     if (exact) return exact;
+    // Saved voice was outside UK/US (e.g., Rishi en-IN) — reset cleanly to best UK/US voice
+    prefs.voiceName = '';
+    savePrefs(prefs);
   }
   return list[0];
 }
