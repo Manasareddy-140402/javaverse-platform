@@ -618,8 +618,10 @@ Equals safely: true`
     id: 'java-encapsulation-detail',
     title: 'OOP 1 · Encapsulation, Getters/Setters & Invariants',
     level: 'Beginner',
-    duration: '11 min',
-    summary: 'Protect object state by making fields `private` and exposing validated behavior methods (like `withdraw()`), not blind public setters.',
+    duration: '14 min',
+    summary: 'Protect object data by wrapping `private` fields and validated methods inside one class so invalid states can never occur.',
+    definition: 'Encapsulation is the OOP principle of bundling data (fields) and the methods that operate on that data inside a single class, while restricting direct outside access using access modifiers like `private` so all changes pass through controlled, validated methods.',
+    analogy: 'Think of a bank ATM and vault. You cannot walk into the vault and grab cash directly (that would be a public field). Instead, you ask the ATM window to withdraw money; it checks your PIN and balance first, then safely updates the vault.',
     animation: {
       mode: 'pipeline',
       title: 'Encapsulation: Protecting Private Balance Behind Validation',
@@ -627,73 +629,116 @@ Equals safely: true`
         {
           nodes: [
             { id: 'c', label: 'Caller', sub: 'withdraw(500)' },
-            { id: 'g', label: 'Validation Gate', sub: 'balance >= amount' },
-            { id: 'f', label: 'private balance', sub: 'Protected State' },
-            { id: 'r', label: 'Result', sub: 'Updated or Error' }
+            { id: 'g', label: 'Validation Gate', sub: 'Check Rules' },
+            { id: 'f', label: 'private balance', sub: 'Hidden Field' },
+            { id: 'r', label: 'Safe Output', sub: 'Copy or Error' }
           ],
           activeIndex: 0,
-          packet: { from: 0, to: 1, label: 'Call Method' },
-          caption: 'Step 1 — In Encapsulation, callers never touch the balance field directly. Every change enters through a public method like withdraw.'
+          packet: { from: 0, to: 1, label: 'No Direct Access' },
+          caption: 'Step 1 — Without encapsulation, any code can write wallet.balance = -999. Encapsulation hides balance as private.',
+          audio: 'Welcome to Encapsulation. Encapsulation means hiding an object internal data with the private keyword and exposing safe public methods around it. Just like you cannot walk into a bank vault yourself, outside code cannot modify wallet balance directly.'
         },
         {
           activeIndex: 1,
-          packet: { from: 0, to: 1, label: 'amount = -50?' },
-          caption: 'Step 2 — First the validation gate checks business rules: negative amounts or withdrawals larger than the current balance are blocked immediately.'
+          packet: { from: 0, to: 1, label: 'withdraw(-50)?' },
+          caption: 'Step 2 — Caller tries withdraw(-50). Validation gate catches the negative amount and throws IllegalArgumentException.',
+          audio: 'Now suppose another developer accidentally passes negative fifty to withdraw. Because the change enters through our public method, our validation gate immediately checks the rule and blocks the invalid amount before the balance can ever be corrupted.'
+        },
+        {
+          activeIndex: 1,
+          packet: { from: 0, to: 1, label: 'withdraw(9999)?' },
+          caption: 'Step 3 — Caller tries withdrawing more than balance (9999 > 5000). Rejected with IllegalStateException!',
+          audio: 'Next, suppose a user tries to withdraw nine thousand nine hundred ninety nine when only five thousand is available. Again, the gate catches insufficient funds and rejects the request, protecting the bank account invariant.'
         },
         {
           activeIndex: 2,
-          packet: { from: 1, to: 2, label: 'Safe Write' },
-          caption: 'Step 3 — Only valid requests are allowed to update the hidden private field, keeping the account invariant intact forever.'
+          packet: { from: 1, to: 2, label: 'withdraw(1200) OK' },
+          caption: 'Step 4 — Valid request (1200 <= 5000) passes all checks and safely updates the private field to 3800.',
+          audio: 'When a valid request arrives to withdraw twelve hundred, every check passes. Only then does our class update the hidden private balance field from five thousand down to three thousand eight hundred.'
         },
         {
           activeIndex: 3,
           packet: { from: 2, to: 3, label: 'List.copyOf()' },
-          caption: 'Step 4 — On reads, return immutable copies for collections so outside code cannot bypass your rules and mutate internal state silently.'
+          caption: 'Step 5 — Reading a collection returns List.copyOf(history) so callers cannot run list.clear() secretly.',
+          audio: 'Encapsulation also matters when returning data. If a class stores a mutable list of transactions, returning List dot copyOf gives the caller a read only snapshot so nobody can clear the history behind your back.'
+        },
+        {
+          activeIndex: 3,
+          packet: { from: 2, to: 3, label: 'Summary' },
+          caption: 'Step 6 — Encapsulation protects data integrity and lets you refactor internal fields (double -> long cents) freely.',
+          audio: 'To summarize: Encapsulation is data hiding plus controlled access. Keep fields private, validate every write, and return copies of mutable collections. Remember, Encapsulation protects what data looks like inside.'
         }
       ]
     },
     pillars: {
-      importance: 'Prevents invalid states (negative stock, negative wallet balance, empty email) from corrupting your domain model.',
-      why: 'When fields are hidden, you can change internal representation (e.g., `double` -> `long cents`) without breaking any caller.',
-      where: ['Domain entities (`BankAccount`, `Order`, `InventoryItem`), Java records'],
+      importance: 'Prevents invalid states (negative stock, negative wallet balance, blank email) from silently corrupting your database or domain model.',
+      why: 'When fields are hidden, you control every read and write and can even change internal representation (e.g., `double` -> `long cents`) without breaking any caller.',
+      where: ['Domain entities (`Wallet`, `Order`, `InventoryItem`), Spring DTOs, Java `record` types'],
       how: {
-        intro: 'Model business behavior (`deposit`/`withdraw`) rather than blindly exposing `setBalance`:',
+        intro: 'Compare unsafe public field vs properly encapsulated `Wallet` class:',
         file: 'Wallet.java',
         lang: 'java',
-        code: `public class Wallet {
-  private long balanceCents; // Hidden invariant: always >= 0
+        code: `import java.util.*;
+
+public class Wallet {
+  private long balanceCents;                 // Hidden! Cannot set negative directly
+  private final List<String> log = new ArrayList<>();
+
+  public Wallet(long initialCents) {
+    if (initialCents < 0) throw new IllegalArgumentException("Initial balance < 0");
+    this.balanceCents = initialCents;
+  }
 
   public void deposit(long cents) {
-    if (cents <= 0) throw new IllegalArgumentException("Amount must be positive");
+    if (cents <= 0) throw new IllegalArgumentException("Deposit must be positive");
     balanceCents += cents;
+    log.add("+" + cents);
   }
 
   public void withdraw(long cents) {
-    if (cents <= 0 || cents > balanceCents) {
-      throw new IllegalStateException("Insufficient funds");
-    }
+    if (cents <= 0) throw new IllegalArgumentException("Withdraw must be positive");
+    if (cents > balanceCents) throw new IllegalStateException("Insufficient funds");
     balanceCents -= cents;
+    log.add("-" + cents);
   }
 
   public long getBalanceCents() { return balanceCents; }
-}`
+  public List<String> getHistory() { return List.copyOf(log); } // Safe immutable copy!
+
+  public static void main(String[] args) {
+    var w = new Wallet(5000);
+    w.withdraw(1200);
+    w.deposit(500);
+    System.out.println("Balance: " + w.getBalanceCents() + " | Log: " + w.getHistory());
+  }
+}`,
+        output: `Balance: 4300 | Log: [-1200, +500]`
       },
       conditions: {
-        useWhen: ['Always hide mutable fields `private` and enforce rules inside constructors & action methods'],
-        avoidWhen: ['Avoid returning internal mutable lists directly (`return List.copyOf(items);` prevents sneaky external mutation!)'],
-        alternatives: 'Java `record` for pure immutable data objects.'
+        useWhen: ['Always mark mutable fields `private` and enforce rules inside constructors and behavior methods'],
+        avoidWhen: ['Avoid blindly generating public `setX()` for every field — validate or prefer domain methods like `deposit()` / `cancel()`'],
+        alternatives: 'Java `record` for concise immutable value objects.'
       }
     },
     deepGuide: {
       steps: [
-        'Rule 1: Declare fields `private`.',
-        'Rule 2: Validate arguments inside constructors and mutating methods.',
-        'Rule 3: Prefer domain methods (`order.cancel()`) over raw setters (`order.setStatus(...)`).',
-        'Rule 4: Defensive copy mutable collections on input and output (`List.copyOf(...)`).'
+        'Rule 1: Declare every internal field `private` so outside classes cannot overwrite it arbitrarily.',
+        'Rule 2: Validate all inputs inside constructors and mutating methods (`if (cents <= 0) throw ...`).',
+        'Rule 3: Prefer meaningful business methods (`wallet.withdraw(500)`) over raw setters (`wallet.setBalance(...)`).',
+        'Rule 4: Return defensive copies (`List.copyOf(log)`) whenever exposing collections.',
+        'Interview key difference: Encapsulation = **data hiding + bundling**; Abstraction = **hiding complex implementation details**.'
       ],
+      table: {
+        headers: ['Bad (No Encapsulation)', 'Good (Encapsulated)'],
+        rows: [
+          ['public long balance;', 'private long balanceCents;'],
+          ['w.balance = -500; (allowed!)', 'w.withdraw(500); (validated!)'],
+          ['return this.log; (mutable leak)', 'return List.copyOf(log); (safe)']
+        ]
+      },
       mistakes: [
-        'Blindly generating public setters for every field — breaks encapsulation just like public fields!',
-        'Returning `this.items` directly so callers run `order.getItems().clear()` bypassing order total recalculation.'
+        'Blindly generating getters AND setters for every field — still lets callers set `balance = -999`.',
+        'Returning `this.items` directly so outside code runs `order.getItems().clear()` bypassing total recalculation.'
       ]
     },
     practice: {
@@ -702,7 +747,7 @@ Equals safely: true`
     },
     projectLink: { stage: 1, text: 'Stage 1 prevents negative stock or total amounts inside `Order` invariants.' },
     quiz: {
-      question: 'Why should `order.getItems()` return `List.copyOf(items)` (or an unmodifiable view) instead of the raw internal `ArrayList`?',
+      question: 'Why should `order.getItems()` return `List.copyOf(items)` instead of the raw internal `ArrayList`?',
       options: [
         'So callers cannot bypass validation rules by mutating the internal list directly from outside the class.',
         'Because ArrayList cannot hold Strings.',
@@ -716,14 +761,16 @@ Equals safely: true`
     id: 'java-inheritance-detail',
     title: 'OOP 2 · Inheritance, extends, Overriding & super',
     level: 'Beginner',
-    duration: '12 min',
-    summary: 'Understand IS-A reuse (`extends`), calling parent constructors with `super()`, overriding behavior with `@Override`, and why **composition** often beats deep inheritance.',
+    duration: '14 min',
+    summary: 'Reuse shared properties and behavior via an IS-A hierarchy (`extends`), chain constructors with `super()`, and override methods safely with `@Override`.',
+    definition: 'Inheritance is the OOP mechanism where a child class (subclass) acquires the fields and methods of a parent class (superclass) using the `extends` keyword, enabling code reuse and specialized behavior through an IS-A relationship.',
+    analogy: 'Think of a family or vehicle blueprint. A standard `Car` already has wheels, brakes, and steering. An `ElectricCar` extends `Car` — it automatically inherits wheels and steering, adds a battery field, and overrides `refuel()` to charge electricity instead of gasoline.',
     animation: {
       mode: 'hub',
       title: 'Inheritance: Subclasses Extending Shared Product Base Class',
       steps: [
         {
-          center: { label: 'Product', sub: 'sku, priceCents' },
+          center: { label: 'Product (Parent)', sub: 'sku, priceCents, shipping()' },
           satellites: [
             { label: 'PhysicalProduct', sub: '+ weightKg' },
             { label: 'DigitalProduct', sub: '+ downloadUrl' },
@@ -731,71 +778,123 @@ Equals safely: true`
             { label: 'super(sku)', sub: 'Parent Constructor' }
           ],
           active: [0],
-          caption: 'Step 1 — Inheritance starts with a shared base class called Product holding common fields like SKU and price so you never duplicate them.'
+          caption: 'Step 1 — Base class Product defines common fields (sku, priceCents) and default shippingCents() once.',
+          audio: 'Welcome to Inheritance. Inheritance lets a child class reuse fields and methods from a parent class using the extends keyword. Here our parent class Product holds shared data like SKU and price once, so subclasses never duplicate it.'
         },
         {
           active: [0, 1],
           packetLabel: 'extends Product',
-          caption: 'Step 2 — PhysicalProduct uses extends Product to inherit SKU and price while adding its own specialized field, weight in kilograms.'
+          caption: 'Step 2 — PhysicalProduct IS-A Product: inherits SKU & price, adds weightKg, and computes weight-based shipping.',
+          audio: 'PhysicalProduct extends Product. Because a physical box is a product, it inherits SKU and price automatically, adds its own weight field, and calculates shipping based on how heavy the box is.'
         },
         {
           active: [0, 2],
           packetLabel: '@Override shipping = 0',
-          caption: 'Step 3 — DigitalProduct overrides shippingCents to return zero because downloadable items need no delivery box.'
+          caption: 'Step 3 — DigitalProduct overrides shippingCents() to return 0 because e-books download over the internet!',
+          audio: 'DigitalProduct also extends Product, adds a download URL, and uses the override annotation to change shipping cents to zero, because downloading an e book costs nothing to ship.'
         },
         {
-          active: [0, 3, 4],
-          packetLabel: 'super() First Line',
-          caption: 'Step 4 — Every subclass constructor calls super first so the parent object initializes cleanly before subclass fields run.'
+          active: [0, 3],
+          packetLabel: 'Subscription IS-A Product',
+          caption: 'Step 4 — Subscription inherits SKU & price and adds billingCycle without copying base class code.',
+          audio: 'Subscription joins the same hierarchy effortlessly, adding a billing cycle while reusing the shared parent properties and validation.'
+        },
+        {
+          active: [0, 4],
+          packetLabel: 'super() Runs First',
+          caption: 'Step 5 — Every subclass constructor calls super(sku, price) FIRST so the parent part initializes cleanly.',
+          audio: 'Inside every subclass constructor, Java requires calling super first. That guarantees the parent Product validates and initializes SKU and price before the child class adds its own fields.'
+        },
+        {
+          active: [0, 1, 2, 3, 4],
+          packetLabel: 'Prefer Composition > Deep Trees',
+          caption: 'Step 6 — Keep inheritance shallow (1–2 levels). For HAS-A reuse, prefer Composition over deep inheritance trees.',
+          audio: 'One golden rule for real engineering: keep inheritance shallow, only when the child truly is a type of parent. Whenever you just want to borrow a helper capability, prefer composition instead of deep inheritance chains.'
         }
       ]
     },
     pillars: {
-      importance: 'Inheritance is everywhere in Java (`Object` -> `Exception` -> `RuntimeException`, Spring base classes), so reading hierarchies accurately is essential.',
-      why: 'Avoids repeating common properties across genuinely related subtypes (`PhysicalProduct` IS-A `Product`).',
-      where: ['Exception hierarchies, Spring test/security base classes, domain product subtypes'],
+      importance: 'Inheritance powers Java’s standard library (`Object` -> `Throwable` -> `Exception` -> `RuntimeException`) and makes framework hierarchies readable.',
+      why: 'Avoids repeating common properties and validation across genuinely related IS-A subtypes.',
+      where: ['Exception hierarchies, Spring base classes, domain subtypes (`PhysicalProduct`, `DigitalProduct`)'],
       how: {
-        intro: 'Extend `BaseProduct` cleanly and always mark overrides with `@Override`:',
+        intro: 'Full runnable Inheritance example showing `extends`, `super(...)`, and `@Override`:',
         file: 'InheritanceDemo.java',
         lang: 'java',
         code: `class BaseProduct {
   protected final String sku;
-  BaseProduct(String sku) { this.sku = sku; }
-  public int shippingCents() { return 500; }
+  protected final int priceCents;
+
+  BaseProduct(String sku, int priceCents) {
+    this.sku = sku;
+    this.priceCents = priceCents;
+  }
+  public int shippingCents() { return 500; } // Default shipping
+}
+
+class PhysicalProduct extends BaseProduct {
+  private final int weightKg;
+  PhysicalProduct(String sku, int priceCents, int weightKg) {
+    super(sku, priceCents); // Must be first line!
+    this.weightKg = weightKg;
+  }
+  @Override
+  public int shippingCents() { return 500 + (weightKg * 150); }
 }
 
 class DigitalProduct extends BaseProduct {
-  DigitalProduct(String sku) { super(sku); } // Must be first line!
-
-  @Override // Compiler catches typos in method name!
+  DigitalProduct(String sku, int priceCents) { super(sku, priceCents); }
+  @Override
   public int shippingCents() { return 0; }
-}`
+}
+
+public class InheritanceDemo {
+  public static void main(String[] args) {
+    var book = new PhysicalProduct("BK-1", 2500, 2);
+    var pdf  = new DigitalProduct("PDF-1", 1500);
+    System.out.println(book.sku + " shipping: " + book.shippingCents());
+    System.out.println(pdf.sku + " shipping: " + pdf.shippingCents());
+  }
+}`,
+        output: `BK-1 shipping: 800
+PDF-1 shipping: 0`
       },
       conditions: {
-        useWhen: ['True IS-A relationship where subclass safely substitutes anywhere the parent is expected (Liskov Substitution)'],
-        avoidWhen: ['Never create 4–5 level deep inheritance trees — prefer **composition** (HAS-A) over inheritance!'],
+        useWhen: ['True IS-A relationship where child safely substitutes anywhere the parent is expected (Liskov Substitution)'],
+        avoidWhen: ['Avoid 3–5 level deep class trees — prefer **composition** (HAS-A) over inheritance!'],
         alternatives: 'Interfaces + injected helper classes (Strategy / Delegation).'
       }
     },
     deepGuide: {
       steps: [
-        'Every class in Java implicitly extends `java.lang.Object` (giving `toString()`, `equals()`, `hashCode()`).',
-        'Java supports single class inheritance only (prevents ambiguous diamond fields).',
-        'Always write `@Override` — if you accidentally misspell `shipingCents()`, the compiler catches it immediately!',
-        'Private methods and `static` methods cannot be overridden (only hidden).'
+        'Every Java class implicitly inherits from `java.lang.Object` (giving `toString()`, `equals()`, `hashCode()`).',
+        'Java supports **single** class inheritance (`extends` 1 class) to avoid diamond field ambiguity.',
+        'Always add `@Override` so the compiler catches typos in method names or parameter types immediately.',
+        'Constructors are NOT inherited — call `super(...)` explicitly as the first statement of the subclass constructor.',
+        'Private and `static` methods cannot be overridden (they belong strictly to the declaring class).'
       ],
+      table: {
+        headers: ['Keyword', 'Role in Inheritance'],
+        rows: [
+          ['extends', 'Child class inherits from 1 parent class'],
+          ['super(...)', 'Invokes parent constructor (line 1)'],
+          ['super.method()', 'Calls overridden parent method version'],
+          ['@Override', 'Compile-time check for valid overriding'],
+          ['final class', 'Blocks any class from extending it']
+        ]
+      },
       mistakes: [
-        'Using inheritance just to borrow 1 utility method (e.g., `OrderService extends MathUtils`) — use composition instead.',
-        'Omitting `@Override` and accidentally creating a brand-new method instead of overriding.'
+        'Using inheritance just to borrow 1 helper method (`OrderService extends DateUtils`) — inject/use static helper instead.',
+        'Skipping `@Override` and accidentally creating a brand-new unrelated method due to a typo.'
       ]
     },
     practice: {
-      task: 'Add a `PhysicalProduct` subclass accepting `(sku, weightKg)` and overriding `shippingCents()` to `500 + (weightKg * 100)`.',
-      solution: 'Call `super(sku);`, store `weightKg`, and mark `shippingCents()` with `@Override`.'
+      task: 'Add a `SubscriptionProduct` subclass extending `BaseProduct` with `billingMonths` and override `shippingCents()` to return `0`.',
+      solution: 'Call `super(sku, priceCents);`, store `billingMonths`, and mark `shippingCents()` with `@Override`.'
     },
     projectLink: { stage: 1, text: 'Stage 1 exception hierarchy extends `RuntimeException` cleanly.' },
     quiz: {
-      question: 'Why should you always add the `@Override` annotation when redefining a parent class method?',
+      question: 'Why should you always add `@Override` when redefining a parent class method?',
       options: [
         'The compiler verifies your method signature actually matches a parent/interface method, catching typos instantly.',
         'Without it, Java refuses to execute inheritance.',
@@ -809,183 +908,294 @@ class DigitalProduct extends BaseProduct {
     id: 'java-polymorphism-detail',
     title: 'OOP 3 · Polymorphism (Compile-Time vs Runtime)',
     level: 'Beginner',
-    duration: '11 min',
-    summary: 'Clearly separate Method Overloading (compile-time) from Method Overriding (runtime dynamic dispatch) — the core mechanism behind Spring plugins and clean extensibility.',
+    duration: '15 min',
+    summary: 'Learn what Polymorphism really means ("many forms") — clearly separating **Overloading** (compile-time) from **Overriding** (runtime dynamic dispatch) with audio and step-by-step code.',
+    definition: 'Polymorphism literally means "many forms". It is the OOP principle that lets one single method name, interface, or parent reference take many different behaviors depending on the argument types (compile-time overloading) or the actual object type at runtime (runtime overriding).',
+    analogy: 'Think of one person playing different roles: at home they act as a Parent, at work as an Engineer, and at the store as a Customer — same person, different behavior based on context. In software, a USB port works the same way: one port accepts a Mouse, Keyboard, or Flash Drive seamlessly.',
     animation: {
       mode: 'pipeline',
-      title: 'Polymorphism: Runtime Dynamic Dispatch Step by Step',
+      title: 'Polymorphism: One Interface Reference -> Many Behaviors at Runtime',
       steps: [
         {
           nodes: [
-            { id: 'r', label: 'Channel ref', sub: 'Interface Type' },
-            { id: 'o', label: 'Heap Object', sub: 'Email / Sms / Push' },
-            { id: 'd', label: 'JVM Dispatch', sub: 'Checks Real Class' },
-            { id: 'x', label: 'notifyUser()', sub: 'Runs Override' }
+            { id: 'r', label: 'PaymentGateway p', sub: 'One Interface Ref' },
+            { id: 'o', label: 'Real Object', sub: 'Card / UPI / Wallet' },
+            { id: 'd', label: 'JVM Dispatch', sub: 'Runtime Lookup' },
+            { id: 'x', label: 'pay(amount)', sub: 'Different Behavior' }
           ],
           activeIndex: 0,
-          packet: { from: 0, to: 1, label: 'Channel c' },
-          caption: 'Step 1 — Your loop declares one general reference typed as Channel, completely unaware of which concrete class will arrive.'
+          packet: { from: 0, to: 1, label: 'Many Forms' },
+          caption: 'Step 1 — Polymorphism means "many forms". Our Checkout method takes ONE general type: PaymentGateway.',
+          audio: 'Welcome to Polymorphism. The word polymorphism literally means many forms. It lets a single interface or method name behave differently depending on the situation. Just like one USB port accepts a mouse, a keyboard, or a hard drive, our checkout method accepts one general type called PaymentGateway.'
         },
         {
           activeIndex: 1,
-          packet: { from: 0, to: 1, label: 'new Email()' },
-          caption: 'Step 2 — On the first pass, the reference points to an Email object on the Heap, so Email sends the notification.'
+          packet: { from: 0, to: 1, label: 'Type 1: Overloading' },
+          caption: 'Step 2 — Compile-time Polymorphism (Overloading): same method name `pay(int)` vs `pay(int, String)` chosen by javac!',
+          audio: 'Java has two kinds of polymorphism. First is compile time polymorphism, also called method overloading. You write two methods with the same name but different parameters, such as pay with an amount, or pay with an amount and a coupon code. The compiler picks the exact match before the program runs.'
+        },
+        {
+          activeIndex: 1,
+          packet: { from: 0, to: 1, label: 'new CardPayment()' },
+          caption: 'Step 3 — Runtime Polymorphism (Overriding): pass `new CardPayment()`, JVM executes CardPayment.pay()!',
+          audio: 'Second is runtime polymorphism, also called method overriding. When we pass a CardPayment object into our PaymentGateway reference, the Java Virtual Machine checks the real object sitting on the heap and executes CardPayment dot pay.'
         },
         {
           activeIndex: 2,
-          packet: { from: 1, to: 2, label: 'new Sms()' },
-          caption: 'Step 3 — On the next pass, the exact same line points to an Sms object. The JVM looks up the real class dynamically at runtime.'
+          packet: { from: 1, to: 2, label: 'new UpiPayment()' },
+          caption: 'Step 4 — Same line `p.pay(500)` now receives `new UpiPayment()` -> JVM dynamically dispatches to UpiPayment.pay()!',
+          audio: 'On the very next customer order, the exact same line p dot pay receives a UpiPayment object. Without changing a single line of checkout code, the JVM dynamically routes the call to UpiPayment dot pay.'
         },
         {
           activeIndex: 3,
-          packet: { from: 2, to: 3, label: 'Add Push Easily' },
-          caption: 'Step 4 — Adding PushNotification tomorrow requires zero changes to the calling loop. That is the real power of Polymorphism.'
+          packet: { from: 2, to: 3, label: 'Add WalletPayment' },
+          caption: 'Step 5 — Adding a brand-new `WalletPayment` class tomorrow requires ZERO edits to CheckoutService!',
+          audio: 'Here is why companies love polymorphism. When your team adds a new WalletPayment option next month, you create one new class implementing PaymentGateway. Your existing CheckoutService stays untouched and all existing unit tests keep passing.'
+        },
+        {
+          activeIndex: 3,
+          packet: { from: 2, to: 3, label: 'Golden Rule' },
+          caption: 'Step 6 — Golden Rule: Reference type decides WHAT methods you can call; real object decides WHICH code runs.',
+          audio: 'Remember this one golden rule for every interview: the reference type decides what methods you are allowed to call, while the actual object created with new decides which overridden implementation runs at runtime.'
         }
       ]
     },
     pillars: {
-      importance: 'Allows one loop or service (`for (Discount d : discounts) d.apply(order)`) to handle dozens of behaviors uniformly.',
-      why: 'Decouples calling code from concrete implementations so adding new behaviors never touches existing callers.',
-      where: ['`List<Shape>`, `PaymentGateway`, JDBC drivers, Servlet Filters, Spring Security chains'],
+      importance: 'Polymorphism is the backbone of flexible Java systems — it eliminates brittle `if (type.equals("CARD")) ... else if (type.equals("UPI")) ...` chains and lets Spring inject interchangeable beans seamlessly.',
+      why: 'Without polymorphism, adding one new payment provider, notification channel, or file exporter forces you to edit and re-test dozens of existing classes.',
+      where: ['`PaymentGateway` strategies, `List<Shape>` drawing, JDBC drivers, Servlet Filters, Spring DI beans'],
       how: {
-        intro: 'Loop cleanly over different notification channels using one interface reference:',
-        file: 'PolyDemo.java',
+        intro: 'Complete runnable example showing **BOTH** Compile-Time (Overloading) and Runtime (Overriding) Polymorphism:',
+        file: 'PolymorphismDemo.java',
         lang: 'java',
-        code: `interface Channel { void notifyUser(String msg); }
-class Email implements Channel { public void notifyUser(String m) { System.out.println("Email: " + m); } }
-class Sms   implements Channel { public void notifyUser(String m) { System.out.println("SMS: " + m); } }
+        code: `interface PaymentGateway {
+  void pay(int cents); // One shared contract
+}
 
-public class PolyDemo {
+class CardPayment implements PaymentGateway {
+  @Override
+  public void pay(int cents) { System.out.println("Card charged: " + cents + " cents"); }
+}
+
+class UpiPayment implements PaymentGateway {
+  @Override
+  public void pay(int cents) { System.out.println("UPI paid: " + cents + " cents"); }
+}
+
+class Checkout {
+  // Compile-time Polymorphism (Overloading: same name, different params)
+  void process(PaymentGateway g, int cents) { g.pay(cents); }
+  void process(PaymentGateway g, int cents, String coupon) {
+    System.out.println("Applied coupon: " + coupon);
+    g.pay(cents - 200);
+  }
+}
+
+public class PolymorphismDemo {
   public static void main(String[] args) {
-    java.util.List<Channel> channels = java.util.List.of(new Email(), new Sms());
-    for (Channel c : channels) c.notifyUser("Order shipped");
+    var checkout = new Checkout();
+    PaymentGateway card = new CardPayment(); // Runtime form 1
+    PaymentGateway upi  = new UpiPayment();  // Runtime form 2
+
+    checkout.process(card, 1000);
+    checkout.process(upi, 1000, "SAVE200");
   }
 }`,
-        output: `Email: Order shipped
-SMS: Order shipped`
+        output: `Card charged: 1000 cents
+Applied coupon: SAVE200
+UPI paid: 800 cents`
       },
       conditions: {
-        useWhen: ['Swappable strategies (discounts, payments, exporters, notification channels)'],
-        avoidWhen: ['Remember: fields and `static` methods resolve by REFERENCE type, NOT runtime object type!'],
-        alternatives: 'Sealed interfaces + pattern matching switch when operations change more often than subtypes.'
+        useWhen: ['Multiple interchangeable behaviors (payments, discounts, notifications, exporters)'],
+        avoidWhen: ['Remember: instance **fields** and `static` methods are NOT polymorphic — they resolve by reference type, not runtime object'],
+        alternatives: 'Sealed interfaces + pattern matching `switch` when you have a fixed closed set of data variants.'
       }
     },
     deepGuide: {
       steps: [
-        'Compile-time polymorphism = Method Overloading (resolved by `javac` from parameter types).',
-        'Runtime polymorphism = Method Overriding (resolved by JVM from actual Heap object type).',
-        'Rule of thumb: "Reference type decides WHAT methods you can call; actual object decides WHICH implementation runs."'
+        'Literal meaning: Poly = many, Morph = forms — one action taking many implementations.',
+        '**Compile-time Polymorphism (Overloading):** same method name, different parameter list (`process(g, cents)` vs `process(g, cents, coupon)`). Decided by `javac`.',
+        '**Runtime Polymorphism (Overriding):** child/implementing class redefines the method (`CardPayment.pay()` vs `UpiPayment.pay()`). Decided by JVM at runtime via dynamic method dispatch (vtable).',
+        'Why it matters in real jobs: adding `WalletPayment` needs 1 new class and zero edits to `Checkout` (Open/Closed Principle!).',
+        'Watch out: calling a method inside a constructor that gets overridden in a subclass runs BEFORE the child fields initialize — avoid doing that!'
       ],
       table: {
-        headers: ['Type', 'Mechanism', 'Resolved When'],
+        headers: ['Feature', 'Compile-Time (Overloading)', 'Runtime (Overriding)'],
         rows: [
-          ['Compile-time', 'Overloading (same name, diff params)', 'javac compile'],
-          ['Runtime', 'Overriding (subclass / interface impl)', 'JVM execution']
+          ['Where', 'Same class (usually)', 'Parent/Interface & Subclass'],
+          ['Parameters', 'Must differ', 'Must match exactly'],
+          ['Resolved by', 'javac compiler', 'JVM at runtime (real object)'],
+          ['Keyword', 'None', '@Override recommended']
         ]
       },
       mistakes: [
-        'Checking `if (c instanceof Email) ... else if (c instanceof Sms) ...` instead of just calling `c.notifyUser(msg)`!'
+        'Writing `if (p instanceof CardPayment) ... else if (p instanceof UpiPayment) ...` instead of just calling `p.pay(cents)`.',
+        'Confusing overloading (compile-time) with overriding (runtime) in interviews.',
+        'Expecting `static` methods or fields to override dynamically — they only hide!'
       ]
     },
     practice: {
-      task: 'Add a `PushNotification` class implementing `Channel` and add it to the list — notice the `for` loop needs ZERO edits!',
-      solution: 'Polymorphism lets new implementations plug in transparently.'
+      task: 'Add a `WalletPayment` class implementing `PaymentGateway` and pass it into `checkout.process(...)` without touching `Checkout` at all.',
+      solution: 'Create `class WalletPayment implements PaymentGateway` overriding `pay(int cents)` — `Checkout` works immediately!'
     },
     projectLink: { stage: 1, text: 'Stage 1 swaps Card/UPI/Wallet payments through one `PaymentGateway` reference.' },
     quiz: {
-      question: 'In `Animal a = new Dog(); a.speak();`, what determines WHICH `speak()` method executes?',
+      question: 'In `PaymentGateway g = new UpiPayment(); g.pay(500);`, what decides which `pay()` implementation runs?',
       options: [
-        'The actual runtime object (`Dog`) — dynamic method dispatch.',
-        'The declared reference type (`Animal`).',
-        'The variable name `a`.'
+        'The actual runtime object on the Heap (`UpiPayment`) via dynamic method dispatch.',
+        'The declared reference type (`PaymentGateway`).',
+        'The alphabetical order of class names.'
       ],
       correctIndex: 0,
-      explanation: 'Instance method overriding always dispatches on the real object class at runtime.'
+      explanation: 'Runtime polymorphism always dispatches overridden instance methods based on the real object class.'
     }
   },
   {
     id: 'java-abstraction-detail',
     title: 'OOP 4 · Abstraction (Hiding Complexity Behind Contracts)',
     level: 'Beginner',
-    duration: '10 min',
-    summary: 'See how Abstraction differs from Encapsulation — hiding *how* something works (HTTP retries, SQL drivers, TLS) behind a crisp, minimal API.',
+    duration: '14 min',
+    summary: 'Understand Abstraction deeply — what it means to show **only the essential WHAT** while hiding **all the messy HOW**, clearly contrasted against Encapsulation with audio and runnable code.',
+    definition: 'Abstraction is the OOP principle of hiding complex internal implementation details and exposing only the essential features and simple contract a caller needs to use an object or service. In Java, abstraction is achieved using **interfaces** and **abstract classes**.',
+    analogy: 'Think of driving a car or using a TV remote. You press the brake pedal to stop or press the volume button to make sound louder — that simple button is Abstraction (WHAT it does). You do not need to understand hydraulic fluid pressure or infrared circuit boards (HOW it works inside).',
     animation: {
       mode: 'pipeline',
-      title: 'Abstraction: Simple Contract Hiding Complex Internals',
+      title: 'Abstraction: Showing Essential WHAT, Hiding Messy HOW',
       steps: [
         {
           nodes: [
-            { id: 'u', label: 'OrderService', sub: 'Calls store()' },
-            { id: 'i', label: 'InvoiceStorage', sub: 'Minimal Interface' },
-            { id: 's', label: 'S3Storage', sub: 'IAM + TLS + Retry' },
-            { id: 't', label: 'MemoryStorage', sub: 'Fast Unit Test' }
+            { id: 'u', label: 'OrderService', sub: 'Business Logic' },
+            { id: 'i', label: 'InvoiceStorage', sub: 'WHAT: store(id, pdf)' },
+            { id: 's', label: 'S3Storage', sub: 'HOW: IAM+TLS+Retry' },
+            { id: 't', label: 'MemoryStorage', sub: 'HOW: HashMap Test' }
           ],
           activeIndex: 0,
-          packet: { from: 0, to: 1, label: 'store(id, pdf)' },
-          caption: 'Step 1 — OrderService only needs to store an invoice PDF. It calls one simple method on the InvoiceStorage interface.'
+          packet: { from: 0, to: 1, label: 'Simple Goal' },
+          caption: 'Step 1 — OrderService just wants to save an invoice PDF. It should NOT deal with AWS buckets, TLS sockets, or retry loops.',
+          audio: 'Welcome to Abstraction. Abstraction means showing only what a caller needs to know and hiding all the messy implementation details behind a clean contract. Think of pressing the brake pedal in a car: you only know it stops the car, you do not need to understand hydraulic brake lines.'
         },
         {
           activeIndex: 1,
-          packet: { from: 0, to: 1, label: 'WHAT, Not HOW' },
-          caption: 'Step 2 — Abstraction exposes only what the caller needs, keeping the public contract tiny, clear, and easy to read.'
+          packet: { from: 0, to: 1, label: 'Interface Contract' },
+          caption: 'Step 2 — We define a tiny interface `InvoiceStorage` with one essential method: `store(orderId, pdfBytes)`.',
+          audio: 'In Java, we achieve abstraction using interfaces and abstract classes. Here we create a clean interface called InvoiceStorage containing only one essential method: store orderId and pdf bytes. That is the what.'
         },
         {
           activeIndex: 2,
-          packet: { from: 1, to: 2, label: 'Production Impl' },
-          caption: 'Step 3 — In production, S3Storage hides bucket policies, IAM token rotation, TLS sockets, and retry backoff behind that one line.'
+          packet: { from: 1, to: 2, label: 'Hide S3 Complexity' },
+          caption: 'Step 3 — `S3InvoiceStorage` hides IAM credentials, TLS handshakes, bucket paths, and retry backoff inside it.',
+          audio: 'In production, S3InvoiceStorage implements that contract. All the messy engineering details—IAM credentials, TLS encryption, AWS bucket paths, and retry logic—stay completely hidden inside that class. That is the how.'
         },
         {
           activeIndex: 3,
-          packet: { from: 1, to: 3, label: 'Test Impl (<1ms)' },
-          caption: 'Step 4 — In JUnit tests, swap in MemoryStorage instantly with zero AWS credentials or network latency.'
+          packet: { from: 1, to: 3, label: 'Swap Easily!' },
+          caption: 'Step 4 — In JUnit tests, swap in `InMemoryInvoiceStorage` (just a HashMap!) — runs offline in under 1 millisecond!',
+          audio: 'Because OrderService only depends on the abstract interface, we can swap in InMemoryInvoiceStorage during unit tests. Tests run offline in less than one millisecond without needing real AWS keys.'
+        },
+        {
+          activeIndex: 1,
+          packet: { from: 0, to: 1, label: 'vs Encapsulation' },
+          caption: 'Step 5 — Clear difference: Abstraction hides **HOW** (complexity via interfaces); Encapsulation hides **DATA** (private fields + validation).',
+          audio: 'Here is the easiest way to never confuse Abstraction and Encapsulation in an interview. Encapsulation hides and protects data using private fields and validation. Abstraction hides complex implementation steps using interfaces and abstract classes.'
+        },
+        {
+          activeIndex: 2,
+          packet: { from: 1, to: 2, label: 'Real World Examples' },
+          caption: 'Step 6 — Everywhere in Java: `List`, `Map`, JDBC `Connection`, Spring `JpaRepository`, and AWS `S3Client`.',
+          audio: 'You already use abstraction every single day in Java. When you write List instead of ArrayList, or call Spring JpaRepository dot save, you are programming to an abstraction while Java and Spring hide the complex engine underneath.'
         }
       ]
     },
     pillars: {
-      importance: 'Human brains cannot juggle TLS sockets, SQL buffers, AND checkout math simultaneously. Abstraction lets you think at the right level.',
-      why: 'Reduces cognitive load and lets you swap underlying libraries (e.g., Stripe → Razorpay, H2 → Postgres) without rewriting business logic.',
-      where: ['`java.sql.Connection`, `OrderRepository`, `PaymentGateway`, `S3Client`'],
+      importance: 'Human minds cannot hold database socket protocols, encryption details, AND business checkout rules in mind all at once. Abstraction cuts complexity so large teams stay fast and bug-free.',
+      why: 'Reduces coupling and makes swapping providers (S3 -> Google Cloud Storage, Stripe -> Razorpay, Real DB -> Fake Test Map) effortless.',
+      where: ['`java.sql.Connection` (hides Postgres vs MySQL), `List<T>`, Spring `JpaRepository`, `InvoiceStorage`'],
       how: {
-        intro: 'Expose only the minimal operation callers need:',
-        file: 'StoragePort.java',
+        intro: 'Complete runnable Java example comparing **Interface Abstraction** with two swappable implementations:',
+        file: 'AbstractionDemo.java',
         lang: 'java',
-        code: `public interface InvoiceStorage {
-  String store(String orderId, byte[] pdf); // Hides S3 bucket, IAM signing, retries!
+        code: `import java.util.*;
+
+// ABSTRACTION: exposes ONLY the essential WHAT
+interface InvoiceStorage {
+  String store(String orderId, String content);
 }
 
-// In prod: S3InvoiceStorage
-// In unit tests: InMemoryInvoiceStorage (runs in <1ms, zero AWS needed!)`
+// Hidden HOW #1 (Production S3 simulation)
+class S3InvoiceStorage implements InvoiceStorage {
+  @Override
+  public String store(String orderId, String content) {
+    // Hides IAM auth, TLS, bucket path, retry logic!
+    return "s3://shopstream-invoices/" + orderId + ".pdf";
+  }
+}
+
+// Hidden HOW #2 (Fast offline test double)
+class InMemoryInvoiceStorage implements InvoiceStorage {
+  private final Map<String, String> db = new HashMap<>();
+  @Override
+  public String store(String orderId, String content) {
+    db.put(orderId, content);
+    return "mem://" + orderId;
+  }
+}
+
+public class AbstractionDemo {
+  public static void main(String[] args) {
+    InvoiceStorage prod = new S3InvoiceStorage();
+    InvoiceStorage test = new InMemoryInvoiceStorage();
+    System.out.println("Prod saved: " + prod.store("ORD-1", "PDF"));
+    System.out.println("Test saved: " + test.store("ORD-1", "PDF"));
+  }
+}`,
+        output: `Prod saved: s3://shopstream-invoices/ORD-1.pdf
+Test saved: mem://ORD-1`
       },
       conditions: {
-        useWhen: ['I/O boundaries (databases, queues, payment APIs, file storage) that benefit from clean testing fakes'],
-        avoidWhen: ['Do NOT create pointless `FooService` + `FooServiceImpl` pairs when only 1 implementation will ever exist for pure internal code'],
-        alternatives: 'Inject concrete classes directly inside simple domains until a second implementation or seam is needed.'
+        useWhen: [
+          'External I/O boundaries (databases, queues, payment APIs, cloud storage)',
+          'Use **interface** for pure contracts; use **abstract class** when subclasses share non-public fields & base code'
+        ],
+        avoidWhen: ['Do NOT create meaningless `FooService` + `FooServiceImpl` pairs for tiny internal classes with no alternate implementation'],
+        alternatives: 'Keep simple helpers concrete until a real swap/test boundary emerges.'
       }
     },
     deepGuide: {
       steps: [
-        'Encapsulation = data hiding (locking `private` fields behind validation).',
-        'Abstraction = implementation hiding (exposing a minimal WHAT interface, hiding the HOW).',
-        'Think of a car: the brake pedal is Abstraction (press to stop); locked engine casing is Encapsulation.'
+        'Abstraction focuses on **WHAT** an object does, hiding **HOW** it does it.',
+        'Interface = 100% pure contract (supports multiple implementation, `default` helpers).',
+        'Abstract class = partial abstraction (can hold fields, constructors, concrete methods, and `abstract` methods; single `extends` only).',
+        'Classic side-by-side: **Encapsulation** wraps data in a protective capsule (`private` fields); **Abstraction** presents a clean remote-control surface (`interface`).',
+        'Real-world payoff: switching `S3InvoiceStorage` -> `GcsInvoiceStorage` touches zero lines inside `OrderService`.'
       ],
+      table: {
+        headers: ['Aspect', 'Abstraction', 'Encapsulation'],
+        rows: [
+          ['Goal', 'Hide complexity (HOW)', 'Protect data (private state)'],
+          ['Focus', 'Design level (contract)', 'Implementation level (safety)'],
+          ['Tools', 'interface, abstract class', 'private, validation, copies'],
+          ['Analogy', 'Car brake pedal / TV remote', 'Bank vault + ATM PIN gate']
+        ]
+      },
       mistakes: [
-        'Over-abstracting trivial classes with 1-to-1 `Impl` interfaces everywhere ("abstractitis").'
+        'Thinking Abstraction and Encapsulation mean the exact same thing — interviewers almost always ask you to distinguish them!',
+        'Trying to instantiate an abstract class or interface directly (`new InvoiceStorage()` -> compile error!).'
       ]
     },
     practice: {
-      task: 'Write an `InMemoryInvoiceStorage` implementing `InvoiceStorage` backed by a `Map<String, byte[]>` for fast unit testing.',
-      solution: 'Store bytes keyed by `orderId` and return `"mem://" + orderId` — tests run offline instantly!'
+      task: 'Write an `abstract class Exporter` with a concrete `logStart()` method and an `abstract String export(String data)` method; implement `CsvExporter` and `JsonExporter`.',
+      solution: 'Share common timestamp logging inside `abstract class Exporter` while forcing subclasses to implement `export()`.'
     },
     projectLink: { stage: 2, text: 'Stage 2 uses `JpaRepository` abstraction so services never touch raw JDBC sockets.' },
     quiz: {
-      question: 'In one sentence, how does Abstraction differ from Encapsulation?',
+      question: 'What is the clearest difference between **Abstraction** and **Encapsulation**?',
       options: [
-        'Abstraction hides implementation complexity behind a simple contract; Encapsulation hides and protects internal state.',
-        'They are completely unrelated to OOP.',
-        'Abstraction only works with static methods.'
+        'Abstraction hides complex implementation steps behind a simple contract; Encapsulation hides and protects internal data.',
+        'Abstraction uses `private` variables only; Encapsulation uses interfaces only.',
+        'They are completely identical concepts with two names.'
       ],
       correctIndex: 0,
-      explanation: 'Encapsulation protects object data; Abstraction simplifies how callers interact with capabilities.'
+      explanation: 'Remember: Abstraction = remote control (WHAT), Encapsulation = locked vault (DATA safety).'
     }
   }
 ];

@@ -205,8 +205,9 @@ function getActiveAnimation() {
 function speakCurrentStep({ autoAdvance = false } = {}) {
   const anim = getActiveAnimation();
   if (!anim || !isAudioEnabled()) return false;
-  const caption = anim.steps[ui.animStep]?.caption || '';
-  return speakText(caption, {
+  const st = anim.steps[ui.animStep];
+  const script = st?.audio || st?.caption || '';
+  return speakText(script, {
     rate: ui.animSpeed,
     onEnd: () => {
       if (!autoAdvance || !ui.animPlaying || !isAudioEnabled()) return;
@@ -696,6 +697,22 @@ function renderTopicView() {
       </button>
     </div>
 
+    ${topic.definition ? `
+    <section class="def-grid" aria-label="Definition and real-life analogy">
+      <div class="def-card primary">
+        <div class="def-label">
+          <span>Proper definition</span>
+          ${isSpeechSupported() ? `<button class="copy-btn" id="speakDefBtn">${icon('volumeOn', 12)} Listen</button>` : ''}
+        </div>
+        <p>${fmt(topic.definition)}</p>
+      </div>
+      ${topic.analogy ? `
+      <div class="def-card">
+        <div class="def-label"><span>Real-life analogy</span></div>
+        <p>${fmt(topic.analogy)}</p>
+      </div>` : ''}
+    </section>` : ''}
+
     ${renderAnimPlayerHtml(topic.animation)}
 
     <div class="pillar-tabs" role="tablist">
@@ -961,6 +978,18 @@ function bindDynamicControls() {
       if (ui.animPlaying) startAnimLoop({ speakNow: isAudioEnabled() });
     };
     startAnimLoop({ speakNow: false });
+  }
+
+  const speakDefBtn = document.getElementById('speakDefBtn');
+  if (speakDefBtn && ui.topicId) {
+    speakDefBtn.onclick = () => {
+      const topic = findTopic(ui.trackId, ui.topicId);
+      if (!topic?.definition) return;
+      stopAnim();
+      const text = `${topic.title}. Definition: ${topic.definition}${topic.analogy ? ` Real life analogy: ${topic.analogy}` : ''}`;
+      speakText(text, { rate: ui.animSpeed });
+      showToast('Reading definition and analogy');
+    };
   }
 
   const speakGuideBtn = document.getElementById('speakGuideBtn');
